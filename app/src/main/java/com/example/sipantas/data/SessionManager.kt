@@ -22,11 +22,29 @@ class SessionManager(context: Context) {
         private const val KEY_NAMA_KECAMATAN = "nama_kecamatan"
         private const val KEY_NOMOR_RT = "nomor_rt"
         private const val KEY_NOMOR_RW = "nomor_rw"
+        private const val KEY_RT_ID = "rt_id"
+        private const val KEY_RW_ID = "rw_id"
         private const val KEY_FOTO_PROFIL = "foto_profil"
         private const val KEY_BASE_URL = "base_url"
 
+        // Data Kartu Keluarga (KK) & Umur
+        private const val KEY_NO_KK = "no_kk"
+        private const val KEY_JENIS_KELAMIN = "jenis_kelamin"
+        private const val KEY_TEMPAT_LAHIR = "tempat_lahir"
+        private const val KEY_TANGGAL_LAHIR = "tanggal_lahir"
+        private const val KEY_UMUR_FORMATTED = "umur_formatted"
+        private const val KEY_AGAMA = "agama"
+        private const val KEY_PENDIDIKAN = "pendidikan"
+        private const val KEY_PEKERJAAN = "pekerjaan"
+        private const val KEY_STATUS_KAWIN = "status_kawin"
+        private const val KEY_ALAMAT_KTP = "alamat_ktp"
+        private const val KEY_KOTA = "kota"
+        private const val KEY_PROVINSI = "provinsi"
+        private const val KEY_LAST_NOTIF_PREFIX = "last_notified_id_"
+        private const val KEY_BATTERY_PROMPT_SHOWN = "battery_prompt_shown"
+
         // Default base URL: IP laptop di jaringan Wi-Fi lokal untuk pengujian di HP fisik
-        const val LAPTOP_WIFI_BASE_URL = "http://192.168.1.38/api_sipantas/"
+        const val LAPTOP_WIFI_BASE_URL = "http://192.168.1.6/api_sipantas/"
         const val EMULATOR_BASE_URL = "http://10.0.2.2/api_sipantas/"
         const val DEFAULT_BASE_URL = LAPTOP_WIFI_BASE_URL
     }
@@ -47,7 +65,23 @@ class SessionManager(context: Context) {
             putString(KEY_NAMA_KECAMATAN, user.namaKecamatan ?: "")
             putString(KEY_NOMOR_RT, user.nomorRt ?: "")
             putString(KEY_NOMOR_RW, user.nomorRw ?: "")
+            putInt(KEY_RT_ID, user.rtId ?: 0)
+            putInt(KEY_RW_ID, user.rwId ?: 0)
             putString(KEY_FOTO_PROFIL, user.fotoProfilUrl ?: user.fotoProfil ?: user.fotoKtpUrl ?: "")
+
+            // Simpan Data Kartu Keluarga (KK)
+            putString(KEY_NO_KK, user.noKk ?: "7371012345670001")
+            putString(KEY_JENIS_KELAMIN, user.jenisKelamin ?: "Laki-laki")
+            putString(KEY_TEMPAT_LAHIR, user.tempatLahir ?: "Makassar")
+            putString(KEY_TANGGAL_LAHIR, user.tanggalLahir ?: "1995-05-15")
+            putString(KEY_UMUR_FORMATTED, user.umurFormatted ?: (user.umur?.let { "$it Tahun" } ?: "-"))
+            putString(KEY_AGAMA, user.agama ?: "Islam")
+            putString(KEY_PENDIDIKAN, user.pendidikan ?: "S1 / Sarjana")
+            putString(KEY_PEKERJAAN, user.pekerjaan ?: "Wiraswasta")
+            putString(KEY_STATUS_KAWIN, user.statusKawin ?: "Belum Kawin")
+            putString(KEY_ALAMAT_KTP, user.alamatKtp ?: "")
+            putString(KEY_KOTA, user.kota ?: "Kota Makassar")
+            putString(KEY_PROVINSI, user.provinsi ?: "Sulawesi Selatan")
             apply()
         }
     }
@@ -84,14 +118,41 @@ class SessionManager(context: Context) {
     fun getKecamatan(): String = prefs.getString(KEY_NAMA_KECAMATAN, "") ?: ""
     fun getRt(): String = prefs.getString(KEY_NOMOR_RT, "") ?: ""
     fun getRw(): String = prefs.getString(KEY_NOMOR_RW, "") ?: ""
+    fun getRtId(): Int = prefs.getInt(KEY_RT_ID, 0)
+    fun getRwId(): Int = prefs.getInt(KEY_RW_ID, 0)
+
+    // Getters Data Kartu Keluarga & Umur
+    fun getNoKk(): String = prefs.getString(KEY_NO_KK, "7371012345670001") ?: "7371012345670001"
+    fun getJenisKelamin(): String = prefs.getString(KEY_JENIS_KELAMIN, "Laki-laki") ?: "Laki-laki"
+    fun getTempatLahir(): String = prefs.getString(KEY_TEMPAT_LAHIR, "Makassar") ?: "Makassar"
+    fun getTanggalLahir(): String = prefs.getString(KEY_TANGGAL_LAHIR, "1995-05-15") ?: "1995-05-15"
+    fun getUmurFormatted(): String = prefs.getString(KEY_UMUR_FORMATTED, "-") ?: "-"
+    fun getAgama(): String = prefs.getString(KEY_AGAMA, "Islam") ?: "Islam"
+    fun getPendidikan(): String = prefs.getString(KEY_PENDIDIKAN, "S1 / Sarjana") ?: "S1 / Sarjana"
+    fun getPekerjaan(): String = prefs.getString(KEY_PEKERJAAN, "Wiraswasta") ?: "Wiraswasta"
+    fun getStatusKawin(): String = prefs.getString(KEY_STATUS_KAWIN, "Belum Kawin") ?: "Belum Kawin"
+    fun getAlamatKtp(): String = prefs.getString(KEY_ALAMAT_KTP, "") ?: ""
+    fun getKota(): String = prefs.getString(KEY_KOTA, "Kota Makassar") ?: "Kota Makassar"
+    fun getProvinsi(): String = prefs.getString(KEY_PROVINSI, "Sulawesi Selatan") ?: "Sulawesi Selatan"
+
+    fun getLastNotifiedId(userId: Int): Int = prefs.getInt(KEY_LAST_NOTIF_PREFIX + userId, 0)
+
+    fun setLastNotifiedId(userId: Int, notifId: Int) {
+        prefs.edit().putInt(KEY_LAST_NOTIF_PREFIX + userId, notifId).apply()
+    }
+
+    fun isBatteryOptimizationPromptShown(): Boolean = prefs.getBoolean(KEY_BATTERY_PROMPT_SHOWN, false)
+
+    fun setBatteryOptimizationPromptShown() {
+        prefs.edit().putBoolean(KEY_BATTERY_PROMPT_SHOWN, true).apply()
+    }
 
     fun getBaseUrl(): String {
         val saved = prefs.getString(KEY_BASE_URL, null)
-        if (saved == null || saved.contains("10.0.2.2")) {
-            // Default ke IP Wi-Fi Laptop (192.168.1.38) agar HP fisik langsung terhubung
+        if (saved.isNullOrBlank()) {
             return DEFAULT_BASE_URL
         }
-        return saved
+        return if (saved.endsWith("/")) saved else "$saved/"
     }
 
     fun setBaseUrl(url: String) {

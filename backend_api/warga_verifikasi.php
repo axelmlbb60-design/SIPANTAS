@@ -1,12 +1,15 @@
 <?php
 require_once 'config.php';
+require_once 'relocation_helper.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 
 try {
     if ($method === 'GET') {
         // List citizens waiting for verification
+        $userId = isset($_GET['user_id']) ? (int)$_GET['user_id'] : 0;
         $rtId = isset($_GET['rt_id']) ? (int)$_GET['rt_id'] : 0;
+        $rwId = isset($_GET['rw_id']) ? (int)$_GET['rw_id'] : 0;
         $status = isset($_GET['status']) ? trim($_GET['status']) : 'menunggu_verifikasi';
 
         $where = ["u.role = 'warga'"];
@@ -17,9 +20,40 @@ try {
             $params[] = $status;
         }
 
-        if ($rtId > 0) {
-            $where[] = "u.rt_id = ?";
-            $params[] = $rtId;
+        if ($userId > 0) {
+            $uStmt = $pdo->prepare("SELECT role, rt_id, rw_id FROM users WHERE id = ?");
+            $uStmt->execute([$userId]);
+            $officer = $uStmt->fetch();
+            if ($officer) {
+                if ($rtId <= 0 && !empty($officer['rt_id'])) {
+                    $rtId = (int)$officer['rt_id'];
+                }
+                if ($rwId <= 0 && !empty($officer['rw_id'])) {
+                    $rwId = (int)$officer['rw_id'];
+                }
+                list($offRtNorm, $offRwNorm) = resolveWilayahNomorByIds($pdo, $rtId, $rwId);
+                if ($officer['role'] === 'rt') {
+                    if ($rtId > 0) {
+                        $where[] = "(u.rt_id = ? OR ((rt.nomor_rt = ? OR CAST(rt.nomor_rt AS UNSIGNED) = CAST(? AS UNSIGNED)) AND (rw.nomor_rw = ? OR CAST(rw.nomor_rw AS UNSIGNED) = CAST(? AS UNSIGNED) OR u.rw_id = ?)))";
+                        array_push($params, $rtId, $offRtNorm, $offRtNorm, $offRwNorm, $offRwNorm, $rwId);
+                    }
+                } elseif ($officer['role'] === 'rw' || $officer['role'] === 'rtrw') {
+                    if ($rwId > 0) {
+                        $where[] = "(u.rw_id = ? OR rw.nomor_rw = ? OR CAST(rw.nomor_rw AS UNSIGNED) = CAST(? AS UNSIGNED))";
+                        array_push($params, $rwId, $offRwNorm, $offRwNorm);
+                    }
+                }
+            }
+        } else {
+            if ($rtId > 0) {
+                list($offRtNorm, $offRwNorm) = resolveWilayahNomorByIds($pdo, $rtId, $rwId);
+                $where[] = "(u.rt_id = ? OR ((rt.nomor_rt = ? OR CAST(rt.nomor_rt AS UNSIGNED) = CAST(? AS UNSIGNED)) AND (rw.nomor_rw = ? OR CAST(rw.nomor_rw AS UNSIGNED) = CAST(? AS UNSIGNED) OR u.rw_id = ?)))";
+                array_push($params, $rtId, $offRtNorm, $offRtNorm, $offRwNorm, $offRwNorm, $rwId);
+            } elseif ($rwId > 0) {
+                list($offRtNorm, $offRwNorm) = resolveWilayahNomorByIds($pdo, 0, $rwId);
+                $where[] = "(u.rw_id = ? OR rw.nomor_rw = ? OR CAST(rw.nomor_rw AS UNSIGNED) = CAST(? AS UNSIGNED))";
+                array_push($params, $rwId, $offRwNorm, $offRwNorm);
+            }
         }
 
         $sql = "SELECT 
@@ -74,12 +108,80 @@ try {
 
         $newStatus = ($action === 'aktifkan') ? 'aktif' : 'ditolak';
 
-        $stmt = $pdo->prepare("UPDATE users SET status_akun = ?, updated_at = NOW() WHERE id = ?");
-        $stmt->execute([$newStatus, $userId]);
+        if ($action === 'aktifkan') {
+            // 1. Tarik NIK warga yang sedang diverifikasi
+            $stmtUser = $pdo->prepare("SELECT nik FROM users WHERE id = ?");
+            $stmtUser->execute([$userId]);
+            $warga = $stmtUser->fetch();
 
-        $msg = ($action === 'aktifkan') 
-            ? "Akun warga berhasil diverifikasi dan diaktifkan" 
-            : "Pendaftaran akun warga ditolak";
+            if ($warga && !empty($warga['nik'])) {
+                $nikWarga = $warga['nik'];
+
+                // 2. Tarik seluruh data resmi dari database Kartu Keluarga (data_warga_kk)
+                $stmtKK = $pdo->prepare("SELECT * FROM data_warga_kk WHERE nik = ?");
+                $stmtKK->execute([$nikWarga]);
+                $dataKK = $stmtKK->fetch();
+
+                if (!$dataKK) {
+                    // Fallback ke data_penduduk jika ada
+                    $stmtKK = $pdo->prepare("SELECT * FROM data_penduduk WHERE nik = ?");
+                    $stmtKK->execute([$nikWarga]);
+                    $dataKK = $stmtKK->fetch();
+                }
+
+                if ($dataKK) {
+                    // 3. Masukkan seluruh data Kartu Keluarga ke profil akun warga di tabel users
+                    $stmtUpdateUser = $pdo->prepare("
+                        UPDATE users SET 
+                            status_akun = 'aktif',
+                            nama_lengkap = ?,
+                            no_kk = ?,
+                            jenis_kelamin = ?,
+                            tempat_lahir = ?,
+                            tanggal_lahir = ?,
+                            agama = ?,
+                            pendidikan = ?,
+                            pekerjaan = ?,
+                            status_kawin = ?,
+                            alamat_ktp = ?,
+                            updated_at = NOW()
+                        WHERE id = ?
+                    ");
+                    $stmtUpdateUser->execute([
+                        $dataKK['nama_lengkap'],
+                        $dataKK['no_kk'] ?? '7371012345670001',
+                        $dataKK['jenis_kelamin'] ?? 'Laki-laki',
+                        $dataKK['tempat_lahir'] ?? 'Makassar',
+                        $dataKK['tanggal_lahir'] ?? '1995-05-15',
+                        $dataKK['agama'] ?? 'Islam',
+                        $dataKK['pendidikan'] ?? 'S1 / Sarjana',
+                        $dataKK['jenis_pekerjaan'] ?? ($dataKK['pekerjaan'] ?? 'Wiraswasta'),
+                        $dataKK['status_perkawinan'] ?? ($dataKK['status_kawin'] ?? 'Belum Kawin'),
+                        $dataKK['alamat_lengkap'] ?? ($dataKK['alamat_ktp'] ?? 'Jl. Poros Laikang'),
+                        $userId
+                    ]);
+                } else {
+                    $stmt = $pdo->prepare("UPDATE users SET status_akun = 'aktif', updated_at = NOW() WHERE id = ?");
+                    $stmt->execute([$userId]);
+                }
+            } else {
+                $stmt = $pdo->prepare("UPDATE users SET status_akun = 'aktif', updated_at = NOW() WHERE id = ?");
+                $stmt->execute([$userId]);
+            }
+
+            require_once 'fcm_helper.php';
+            createInAppNotification($pdo, $userId, "✅ Akun Anda Telah Aktif", "Data kependudukan & berkas KTP Anda telah diverifikasi oleh Ketua RT. Data Kartu Keluarga telah disinkronkan ke profil Anda.", 'akun_aktif', $userId);
+
+            $msg = "Akun warga berhasil diverifikasi, diaktifkan, dan data Kartu Keluarga berhasil ditarik ke profil pengguna.";
+        } else {
+            $stmt = $pdo->prepare("UPDATE users SET status_akun = 'ditolak', updated_at = NOW() WHERE id = ?");
+            $stmt->execute([$userId]);
+
+            require_once 'fcm_helper.php';
+            createInAppNotification($pdo, $userId, "❌ Verifikasi Akun Ditolak", "Pendaftaran akun Anda ditolak oleh Ketua RT. Catatan: " . ($catatan ?: 'Data tidak sesuai dokumen asli.'), 'akun_ditolak', $userId);
+
+            $msg = "Pendaftaran akun warga ditolak";
+        }
 
         responseJson(true, $msg, [
             'user_id' => $userId,

@@ -1,5 +1,6 @@
 package com.example.sipantas
 
+import com.example.sipantas.ui.KeyboardInsetsHelper
 import android.app.ProgressDialog
 import android.content.Intent
 import android.os.Bundle
@@ -28,11 +29,7 @@ class RegisterOfficerActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_register_officer)
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.register_officer_root)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
-        }
+        KeyboardInsetsHelper.apply(findViewById(R.id.register_officer_root))
 
         targetRole = intent.getStringExtra("EXTRA_ROLE") ?: "rtrw"
 
@@ -56,6 +53,20 @@ class RegisterOfficerActivity : AppCompatActivity() {
         val btnActivate = findViewById<MaterialButton>(R.id.btn_activate_officer)
 
         when (targetRole) {
+            "rt" -> {
+                tvRoleBadge.text = "Aktivasi Akun Ketua RT"
+                tvLabelExtra1.text = "Nomor SK Pengangkatan Ketua RT"
+                etExtra1.hint = "Contoh: SK.04/LURAH/RT03/2024"
+                etInviteCode.setText("INV-RT-2024")
+                btnActivate.text = "Aktivasi akun Ketua RT"
+            }
+            "rw" -> {
+                tvRoleBadge.text = "Aktivasi Akun Ketua RW"
+                tvLabelExtra1.text = "Nomor SK Pengangkatan Ketua RW"
+                etExtra1.hint = "Contoh: SK.02/CAMAT/RW02/2024"
+                etInviteCode.setText("INV-RW-2024")
+                btnActivate.text = "Aktivasi akun Ketua RW"
+            }
             "rtrw" -> {
                 tvRoleBadge.text = "Aktivasi Akun RT / RW"
                 tvLabelExtra1.text = "Nomor SK Pengangkatan RT / RW"
@@ -106,7 +117,7 @@ class RegisterOfficerActivity : AppCompatActivity() {
 
             val apiService = ApiClient.getService(this)
             val nip = if (targetRole == "kelurahan" || targetRole == "kecamatan") extra1 else null
-            val sk = if (targetRole == "rtrw") extra1 else null
+            val sk = if (targetRole == "rt" || targetRole == "rw" || targetRole == "rtrw") extra1 else null
 
             apiService.registerOfficer(
                 role = targetRole,
@@ -133,7 +144,9 @@ class RegisterOfficerActivity : AppCompatActivity() {
                             .setPositiveButton("Masuk Sekarang") { _, _ ->
                                 val intent = Intent(this@RegisterOfficerActivity, LoginActivity::class.java).apply {
                                     putExtra("EXTRA_SELECTED_ROLE", when (targetRole) {
-                                        "rtrw" -> "RT / RW"
+                                        "rt" -> "Ketua RT"
+                                        "rw" -> "Ketua RW"
+                                        "rtrw" -> "Ketua RT / RW"
                                         "kelurahan", "kecamatan" -> "Petugas Kelurahan"
                                         "admin" -> "Admin Sistem"
                                         else -> "Warga"

@@ -11,33 +11,20 @@ if ($userId <= 0) {
 
 // Handle Mark All as Read action
 if ($action === 'mark_all_read') {
-    mysqli_query($koneksi, "UPDATE notifikasi SET is_read = 1 WHERE user_id = $userId");
+    $stmtMark = mysqli_prepare($koneksi, "UPDATE notifikasi SET is_read = 1 WHERE user_id = ?");
+    mysqli_stmt_bind_param($stmtMark, "i", $userId);
+    mysqli_stmt_execute($stmtMark);
     responseJson(true, "Semua notifikasi ditandai telah dibaca.");
-}
-
-// Ensure sample notifications exist if user has none
-$checkCount = mysqli_query($koneksi, "SELECT COUNT(*) as cnt FROM notifikasi WHERE user_id = $userId");
-$rowCnt = mysqli_fetch_assoc($checkCount);
-if ($rowCnt['cnt'] == 0) {
-    $samples = [
-        ['Surat Disetujui Ketua RT', 'Surat Keterangan Domisili Anda telah ditandatangani digital oleh Ketua RT 03.', 'surat', 1, 0],
-        ['Pengingat Jadwal Antrean H-1', 'Antrean no A-012 untuk Legalisir dijadwalkan besok pukul 08:30 WITA.', 'antrean', 1, 0],
-        ['Laporan Warga Diproses', 'Laporan Penerangan Jalan Padam sedang ditindaklanjuti oleh petugas.', 'laporan', 1, 1],
-        ['Pengumuman Pelayanan Kelurahan', 'Penerbitan dokumen digital SIPANTAS beroperasi 24 jam dengan validasi QR Code.', 'info', 0, 1]
-    ];
-    $insStmt = mysqli_prepare($koneksi, "INSERT INTO notifikasi (user_id, judul, pesan, tipe, data_id, is_read, created_at) VALUES (?, ?, ?, ?, ?, ?, NOW() - INTERVAL ? HOUR)");
-    $h = 2;
-    foreach ($samples as $s) {
-        mysqli_stmt_bind_param($insStmt, "isssiii", $userId, $s[0], $s[1], $s[2], $s[3], $s[4], $h);
-        mysqli_stmt_execute($insStmt);
-        $h += 8;
-    }
 }
 
 // Query notifications with optional filter
 $query = "SELECT id, user_id, judul, pesan, tipe, data_id, is_read, created_at FROM notifikasi WHERE user_id = ?";
 if ($filter !== '' && $filter !== 'semua') {
-    $query .= " AND tipe = '" . mysqli_real_escape_string($koneksi, $filter) . "'";
+    if ($filter === 'surat') {
+        $query .= " AND (tipe = 'surat' OR tipe LIKE 'pengajuan_%')";
+    } else {
+        $query .= " AND tipe = '" . mysqli_real_escape_string($koneksi, $filter) . "'";
+    }
 }
 $query .= " ORDER BY created_at DESC LIMIT 50";
 

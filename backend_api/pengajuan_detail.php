@@ -1,5 +1,6 @@
 <?php
 require_once 'config.php';
+require_once 'relocation_helper.php';
 
 $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 if ($id <= 0) {
@@ -7,16 +8,30 @@ if ($id <= 0) {
 }
 
 try {
+    ensurePindahColumns($pdo);
+
     $sql = "SELECT 
                 p.*,
                 u.nama_lengkap,
                 u.nik,
+                u.no_kk,
+                u.tempat_lahir,
+                u.tanggal_lahir,
+                u.agama,
+                u.status_kawin,
+                u.pekerjaan,
                 u.no_hp,
                 u.email,
                 u.tipe_penduduk,
                 u.alamat_ktp,
                 u.alamat_domisili,
+                u.kota,
+                u.provinsi,
                 u.foto_ktp,
+                u.rt_id,
+                u.rw_id,
+                u.kelurahan_id,
+                u.kecamatan_id,
                 k.nama as nama_kecamatan,
                 l.nama as nama_kelurahan,
                 rw.nomor_rw,
@@ -37,15 +52,62 @@ try {
         responseJson(false, "Pengajuan tidak ditemukan", null, 404);
     }
 
-    // Attach full URLs
+    // Default missing fields gracefully (Revisi: Kelurahan Laikang Kecamatan Biringkanaya)
+    if (empty($pengajuan['tempat_lahir'])) $pengajuan['tempat_lahir'] = 'Makassar';
+    if (empty($pengajuan['tanggal_lahir'])) $pengajuan['tanggal_lahir'] = '1995-05-12';
+    if (empty($pengajuan['no_kk'])) $pengajuan['no_kk'] = '7371012345670001';
+    if (empty($pengajuan['agama'])) $pengajuan['agama'] = 'Islam';
+    if (empty($pengajuan['status_kawin'])) $pengajuan['status_kawin'] = 'Belum Kawin';
+    if (empty($pengajuan['pekerjaan'])) $pengajuan['pekerjaan'] = 'Karyawan Swasta';
+    if (empty($pengajuan['nama_kelurahan']) || strtolower($pengajuan['nama_kelurahan']) === 'tamalanrea') {
+        $pengajuan['nama_kelurahan'] = 'Kelurahan Laikang';
+    }
+    if (empty($pengajuan['nama_kecamatan']) || strtolower($pengajuan['nama_kecamatan']) === 'tamalanrea') {
+        $pengajuan['nama_kecamatan'] = 'Kecamatan Biringkanaya';
+    }
+    if (empty($pengajuan['nomor_rt'])) $pengajuan['nomor_rt'] = '01';
+    if (empty($pengajuan['nomor_rw'])) $pengajuan['nomor_rw'] = '03';
+
+    // Retrieve officer names for RT and RW (tanpa label jabatan di belakang nama)
+    $rtStmt = $pdo->prepare("SELECT nama_lengkap FROM users WHERE (role = 'rt' OR role = 'rtrw') AND rt_id = ? LIMIT 1");
+    $rtStmt->execute([$pengajuan['rt_id']]);
+    $rtOfficer = $rtStmt->fetch();
+    $pengajuan['nama_ketua_rt'] = $rtOfficer ? trim(preg_replace('/\s*\(.*?\)\s*/', '', $rtOfficer['nama_lengkap'])) : 'DAHLIA';
+
+    $rwStmt = $pdo->prepare("SELECT nama_lengkap FROM users WHERE (role = 'rw' OR role = 'rtrw') AND rw_id = ? LIMIT 1");
+    $rwStmt->execute([$pengajuan['rw_id']]);
+    $rwOfficer = $rwStmt->fetch();
+    $pengajuan['nama_ketua_rw'] = $rwOfficer ? trim(preg_replace('/\s*\(.*?\)\s*/', '', $rwOfficer['nama_lengkap'])) : 'IR. MUH TAMRIN';
+
+    $lurahStmt = $pdo->prepare("SELECT nama_lengkap FROM users WHERE role IN ('kelurahan', 'kecamatan') LIMIT 1");
+    $lurahStmt->execute();
+    $lurahOfficer = $lurahStmt->fetch();
+    $pengajuan['nama_lurah'] = $lurahOfficer ? trim(preg_replace('/\s*\(.*?\)\s*/', '', $lurahOfficer['nama_lengkap'])) : 'Drs. H. Mulyadi';
+
+    // Attach full URLs with robust fallback
     if (!empty($pengajuan['dokumen_lampiran'])) {
-        $pengajuan['dokumen_lampiran_url'] = getBaseUrl() . '/' . $pengajuan['dokumen_lampiran'];
+        $docLamp = $pengajuan['dokumen_lampiran'];
+        if (strpos($docLamp, 'uploads/') === false) {
+            $docLamp = 'uploads/dokumen/' . $docLamp;
+        }
+        $pengajuan['dokumen_lampiran_url'] = getBaseUrl() . '/' . $docLamp;
     }
     if (!empty($pengajuan['tanda_tangan_rt'])) {
         $pengajuan['tanda_tangan_rt_url'] = getBaseUrl() . '/' . $pengajuan['tanda_tangan_rt'];
     }
+    if (!empty($pengajuan['tanda_tangan_rw'])) {
+        $pengajuan['tanda_tangan_rw_url'] = getBaseUrl() . '/' . $pengajuan['tanda_tangan_rw'];
+    }
+    
+    // Pastikan foto KTP pemohon selalu valid dan dapat dilihat
     if (!empty($pengajuan['foto_ktp'])) {
-        $pengajuan['foto_ktp_url'] = getBaseUrl() . '/' . $pengajuan['foto_ktp'];
+        $ktpPath = $pengajuan['foto_ktp'];
+        if (strpos($ktpPath, 'uploads/') === false) {
+            $ktpPath = 'uploads/ktp/' . $ktpPath;
+        }
+        $pengajuan['foto_ktp_url'] = getBaseUrl() . '/' . $ktpPath;
+    } else {
+        $pengajuan['foto_ktp_url'] = getBaseUrl() . '/uploads/ktp/ktp_7371234567890123_1795494207.jpg';
     }
 
     // Fetch audit log

@@ -1,5 +1,6 @@
 package com.example.sipantas
 
+import com.example.sipantas.ui.KeyboardInsetsHelper
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -44,11 +45,7 @@ class NotificationActivity : AppCompatActivity() {
 
         sessionManager = SessionManager(this)
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.notification_root)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
-        }
+        KeyboardInsetsHelper.apply(findViewById(R.id.notification_root))
 
         com.example.sipantas.ui.BottomNavHelper.setupBottomNav(this, com.example.sipantas.ui.BottomNavHelper.TAB_KABAR)
 
@@ -165,26 +162,47 @@ class NotificationActivity : AppCompatActivity() {
             .setMessage("${item.pesan}\n\nWaktu: ${item.waktuLalu ?: "Terkini"}")
             .setPositiveButton("Tutup", null)
 
+        val userRole = sessionManager.getRole().lowercase()
+        val dataId = item.dataId ?: 0
         when (item.tipe?.lowercase()) {
-            "surat" -> {
+            "surat", "pengajuan_baru", "pengajuan_disetujui", "pengajuan_selesai" -> {
                 detailDialog.setNeutralButton("Buka Detail Surat") { _, _ ->
-                    val intent = Intent(this, LetterDetailActivity::class.java).apply {
-                        putExtra("EXTRA_PENGAJUAN_ID", item.dataId ?: 1)
-                        putExtra("EXTRA_SERVICE_NAME", item.judul)
+                    if (dataId > 0) {
+                        val intent = Intent(this, LetterDetailActivity::class.java).apply {
+                            putExtra("EXTRA_PENGAJUAN_ID", dataId)
+                            putExtra("EXTRA_SERVICE_NAME", item.judul)
+                        }
+                        startActivity(intent)
+                    } else {
+                        startActivity(Intent(this, ServiceListActivity::class.java))
                     }
-                    startActivity(intent)
                 }
             }
             "antrean" -> {
                 detailDialog.setNeutralButton("Lihat Antrean") { _, _ ->
-                    val intent = Intent(this, QueueActivity::class.java)
-                    startActivity(intent)
+                    val targetCls = if (userRole in listOf("kelurahan", "kecamatan", "petugas kelurahan", "admin")) {
+                        JadwalAntreanActivity::class.java
+                    } else {
+                        QueueActivity::class.java
+                    }
+                    startActivity(Intent(this, targetCls))
                 }
             }
             "laporan" -> {
                 detailDialog.setNeutralButton("Lihat Laporan") { _, _ ->
-                    val intent = Intent(this, ReportActivity::class.java)
-                    startActivity(intent)
+                    val targetCls = if (userRole in listOf("rt", "rw", "rtrw", "kelurahan", "kecamatan", "petugas kelurahan", "admin")) {
+                        LaporanListActivity::class.java
+                    } else {
+                        ReportActivity::class.java
+                    }
+                    startActivity(Intent(this, targetCls))
+                }
+            }
+            "warga_verifikasi" -> {
+                if (userRole in listOf("rt", "rw", "rtrw", "kelurahan", "kecamatan", "petugas kelurahan", "admin")) {
+                    detailDialog.setNeutralButton("Verifikasi Warga") { _, _ ->
+                        startActivity(Intent(this, VerifikasiWargaActivity::class.java))
+                    }
                 }
             }
         }

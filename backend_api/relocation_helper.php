@@ -1,0 +1,510 @@
+<?php
+// relocation_helper.php - Schema migration & auto-relocation when Kelurahan approves Pindah Domisili
+
+function ensurePindahColumns($pdo) {
+    static $checked = false;
+    if ($checked) return;
+    $checked = true;
+
+    $pengajuanCols = [
+        'pindah_alamat_jalan' => 'VARCHAR(255) DEFAULT NULL',
+        'pindah_rt'           => 'VARCHAR(10) DEFAULT NULL',
+        'pindah_rw'           => 'VARCHAR(10) DEFAULT NULL',
+        'pindah_kelurahan'    => 'VARCHAR(100) DEFAULT NULL',
+        'pindah_kecamatan'    => 'VARCHAR(100) DEFAULT NULL',
+        'pindah_kota'         => 'VARCHAR(100) DEFAULT NULL',
+        'pindah_provinsi'     => 'VARCHAR(100) DEFAULT NULL',
+        'pindah_alasan'       => 'TEXT DEFAULT NULL',
+    ];
+    foreach ($pengajuanCols as $col => $def) {
+        try {
+            $exists = $pdo->query("SHOW COLUMNS FROM pengajuan_surat LIKE '$col'")->fetchAll();
+            if (empty($exists)) {
+                $pdo->exec("ALTER TABLE pengajuan_surat ADD COLUMN `$col` $def");
+            }
+        } catch (Exception $e) {
+            error_log("ensurePindahColumns pengajuan.$col error: " . $e->getMessage());
+        }
+    }
+
+    $userColsMap = [
+        'kota'     => "VARCHAR(100) DEFAULT 'Makassar'",
+        'provinsi' => "VARCHAR(100) DEFAULT 'Sulawesi Selatan'",
+    ];
+    foreach ($userColsMap as $col => $def) {
+        try {
+            $exists = $pdo->query("SHOW COLUMNS FROM users LIKE '$col'")->fetchAll();
+            if (empty($exists)) {
+                $pdo->exec("ALTER TABLE users ADD COLUMN `$col` $def");
+            }
+        } catch (Exception $e) {
+            error_log("ensurePindahColumns users.$col error: " . $e->getMessage());
+        }
+    }
+
+    foreach ($userColsMap as $col => $def) {
+        try {
+            $exists = $pdo->query("SHOW COLUMNS FROM data_warga_kk LIKE '$col'")->fetchAll();
+            if (empty($exists)) {
+                $pdo->exec("ALTER TABLE data_warga_kk ADD COLUMN `$col` $def");
+            }
+        } catch (Exception $e) {
+            error_log("ensurePindahColumns data_warga_kk.$col error: " . $e->getMessage());
+        }
+    }
+}
+
+function ensureAntreanUniqueIndex($pdo) {
+    static $checked = false;
+    if ($checked) return;
+    $checked = true;
+
+    try {
+        $indexes = $pdo->query("SHOW INDEX FROM antrean_layanan")->fetchAll(PDO::FETCH_ASSOC);
+        $indexCols = [];
+        foreach ($indexes as $idx) {
+            if ((int)$idx['Non_unique'] === 0 && $idx['Key_name'] !== 'PRIMARY') {
+                $indexCols[$idx['Key_name']][] = $idx['Column_name'];
+            }
+        }
+        foreach ($indexCols as $keyName => $cols) {
+            if (count($cols) === 1 && $cols[0] === 'nomor_tiket') {
+                $pdo->exec("ALTER TABLE antrean_layanan DROP INDEX `" . str_replace('`', '', $keyName) . "`");
+            }
+        }
+        if (!isset($indexCols['uniq_tanggal_tiket'])) {
+            $pdo->exec("ALTER TABLE antrean_layanan ADD UNIQUE KEY `uniq_tanggal_tiket` (`tanggal`, `nomor_tiket`)");
+        }
+    } catch (Exception $e) {
+        error_log("ensureAntreanUniqueIndex error: " . $e->getMessage());
+    }
+}
+
+function normalizeWilayahNomor($val, $default = '01') {
+    $v = trim((string)$val);
+    $v = preg_replace('/^(rt|rw)\s*/i', '', $v);
+    $v = trim($v);
+    if ($v === '') return $default;
+    if (ctype_digit($v) && strlen($v) === 1) {
+        return '0' . $v;
+    }
+    return $v;
+}
+
+function processAutoRelocation($pdo, $pengajuanId, $actorName = 'Petugas Kelurahan') {
+    ensurePindahColumns($pdo);
+
+    $stmt = $pdo->prepare("SELECT * FROM pengajuan_surat WHERE id = ?");
+    $stmt->execute([$pengajuanId]);
+    $surat = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$surat) return null;
+
+    $isPindah = (stripos($surat['jenis_surat'] ?? '', 'pindah') !== false)
+        || !empty($surat['pindah_kelurahan'])
+        || !empty($surat['pindah_alamat_jalan']);
+
+    if (!$isPindah) return null;
+
+    $userId = (int)$surat['user_id'];
+    $uStmt = $pdo->prepare("SELECT * FROM users WHERE id = ?");
+    $uStmt->execute([$userId]);
+    $user = $uStmt->fetch(PDO::FETCH_ASSOC);
+    if (!$user) return null;
+
+    $alamatJalan = trim($surat['pindah_alamat_jalan'] ?? '');
+    $rtTujuan    = normalizeWilayahNomor($surat['pindah_rt'] ?? '', '01');
+    $rwTujuan    = normalizeWilayahNomor($surat['pindah_rw'] ?? '', '01');
+    $kelTujuan   = trim($surat['pindah_kelurahan'] ?? '');
+    $kecTujuan   = trim($surat['pindah_kecamatan'] ?? '');
+    $kotaTujuan  = trim($surat['pindah_kota'] ?? '');
+    $provTujuan  = trim($surat['pindah_provinsi'] ?? '');
+
+    if ($kelTujuan === '' && $kecTujuan === '' && $alamatJalan === '') {
+        // Fallback: reactivate account if only free-text pindah was used
+        $pdo->prepare("UPDATE users SET status_akun = 'aktif', updated_at = NOW() WHERE id = ?")->execute([$userId]);
+        return null;
+    }
+
+    // 1. Resolve or create Kecamatan
+    $newKecId = $user['kecamatan_id'];
+    if ($kecTujuan !== '') {
+        $kStmt = $pdo->prepare("SELECT id FROM wilayah_kecamatan WHERE LOWER(nama) = LOWER(?) LIMIT 1");
+        $kStmt->execute([$kecTujuan]);
+        $kRow = $kStmt->fetch();
+        if ($kRow) {
+            $newKecId = (int)$kRow['id'];
+        } else {
+            $insK = $pdo->prepare("INSERT INTO wilayah_kecamatan (nama) VALUES (?)");
+            $insK->execute([$kecTujuan]);
+            $newKecId = (int)$pdo->lastInsertId();
+        }
+    }
+
+    // 2. Resolve or create Kelurahan
+    $newKelId = $user['kelurahan_id'];
+    if ($kelTujuan !== '') {
+        $lStmt = $pdo->prepare("SELECT id FROM wilayah_kelurahan WHERE LOWER(nama) = LOWER(?) AND kecamatan_id = ? LIMIT 1");
+        $lStmt->execute([$kelTujuan, $newKecId ?: 1]);
+        $lRow = $lStmt->fetch();
+        if ($lRow) {
+            $newKelId = (int)$lRow['id'];
+        } else {
+            $insL = $pdo->prepare("INSERT INTO wilayah_kelurahan (kecamatan_id, nama) VALUES (?, ?)");
+            $insL->execute([$newKecId ?: 1, $kelTujuan]);
+            $newKelId = (int)$pdo->lastInsertId();
+        }
+    }
+
+    // 3. Resolve or create RW
+    $newRwId = $user['rw_id'];
+    if ($rwTujuan !== '') {
+        $rwStmt = $pdo->prepare("SELECT id FROM wilayah_rw WHERE nomor_rw = ? AND kelurahan_id = ? LIMIT 1");
+        $rwStmt->execute([$rwTujuan, $newKelId ?: 1]);
+        $rwRow = $rwStmt->fetch();
+        if ($rwRow) {
+            $newRwId = (int)$rwRow['id'];
+        } else {
+            $insRw = $pdo->prepare("INSERT INTO wilayah_rw (kelurahan_id, nomor_rw) VALUES (?, ?)");
+            $insRw->execute([$newKelId ?: 1, $rwTujuan]);
+            $newRwId = (int)$pdo->lastInsertId();
+        }
+    }
+
+    // 4. Resolve or create RT
+    $newRtId = $user['rt_id'];
+    if ($rtTujuan !== '') {
+        $rtStmt = $pdo->prepare("SELECT id FROM wilayah_rt WHERE nomor_rt = ? AND rw_id = ? LIMIT 1");
+        $rtStmt->execute([$rtTujuan, $newRwId ?: 1]);
+        $rtRow = $rtStmt->fetch();
+        if ($rtRow) {
+            $newRtId = (int)$rtRow['id'];
+        } else {
+            $insRt = $pdo->prepare("INSERT INTO wilayah_rt (rw_id, nomor_rt) VALUES (?, ?)");
+            $insRt->execute([$newRwId ?: 1, $rtTujuan]);
+            $newRtId = (int)$pdo->lastInsertId();
+        }
+    }
+
+    // Build complete destination address
+    $parts = [];
+    if ($alamatJalan !== '') $parts[] = $alamatJalan;
+    $parts[] = "RT {$rtTujuan} / RW {$rwTujuan}";
+    if ($kelTujuan !== '') $parts[] = "Kel. {$kelTujuan}";
+    if ($kecTujuan !== '') $parts[] = "Kec. {$kecTujuan}";
+    if ($kotaTujuan !== '') $parts[] = $kotaTujuan;
+    if ($provTujuan !== '') $parts[] = "Prov. {$provTujuan}";
+    $fullNewAddress = implode(', ', $parts);
+
+    // 5. Update user account automatically (active & relocated without re-registering!)
+    $updUser = $pdo->prepare("
+        UPDATE users SET
+            status_akun = 'aktif',
+            alamat_domisili = ?,
+            alamat_ktp = ?,
+            kota = COALESCE(NULLIF(?, ''), kota),
+            provinsi = COALESCE(NULLIF(?, ''), provinsi),
+            kecamatan_id = ?,
+            kelurahan_id = ?,
+            rw_id = ?,
+            rt_id = ?,
+            updated_at = NOW()
+        WHERE id = ?
+    ");
+    $updUser->execute([
+        $fullNewAddress,
+        $fullNewAddress,
+        $kotaTujuan,
+        $provTujuan,
+        $newKecId,
+        $newKelId,
+        $newRwId,
+        $newRtId,
+        $userId
+    ]);
+
+    // 6. Sync data_warga_kk & data_penduduk automatically
+    $nik = $user['nik'];
+    if (!empty($nik)) {
+        $kkCheck = $pdo->prepare("SELECT id FROM data_warga_kk WHERE nik = ? LIMIT 1");
+        $kkCheck->execute([$nik]);
+        if ($kkCheck->fetch()) {
+            $updKk = $pdo->prepare("
+                UPDATE data_warga_kk SET
+                    alamat_lengkap = ?,
+                    rt_nomor = ?,
+                    rw_nomor = ?,
+                    kelurahan = COALESCE(NULLIF(?, ''), kelurahan),
+                    kecamatan = COALESCE(NULLIF(?, ''), kecamatan),
+                    kota = COALESCE(NULLIF(?, ''), kota),
+                    provinsi = COALESCE(NULLIF(?, ''), provinsi)
+                WHERE nik = ?
+            ");
+            $updKk->execute([$fullNewAddress, $rtTujuan, $rwTujuan, $kelTujuan, $kecTujuan, $kotaTujuan, $provTujuan, $nik]);
+        } else {
+            $insKk = $pdo->prepare("
+                INSERT INTO data_warga_kk (no_kk, nik, nama_lengkap, jenis_kelamin, tempat_lahir, tanggal_lahir, agama, pendidikan, jenis_pekerjaan, status_perkawinan, alamat_lengkap, rt_nomor, rw_nomor, kelurahan, kecamatan, kota, provinsi)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ");
+            $insKk->execute([
+                $user['no_kk'] ?: '7371012345670001',
+                $nik,
+                $user['nama_lengkap'],
+                $user['jenis_kelamin'] ?: 'Laki-laki',
+                $user['tempat_lahir'] ?: 'Makassar',
+                $user['tanggal_lahir'] ?: '1995-01-01',
+                $user['agama'] ?: 'Islam',
+                $user['pendidikan'] ?: 'S1 / Sarjana',
+                $user['pekerjaan'] ?: 'Wiraswasta',
+                $user['status_kawin'] ?: 'Belum Kawin',
+                $fullNewAddress,
+                $rtTujuan,
+                $rwTujuan,
+                $kelTujuan ?: 'Laikang',
+                $kecTujuan ?: 'Biringkanaya',
+                $kotaTujuan ?: 'Makassar',
+                $provTujuan ?: 'Sulawesi Selatan'
+            ]);
+        }
+
+        $pdo->prepare("
+            UPDATE data_penduduk SET
+                alamat_ktp = ?,
+                rt_nomor = ?,
+                rw_nomor = ?,
+                kelurahan = COALESCE(NULLIF(?, ''), kelurahan),
+                kecamatan = COALESCE(NULLIF(?, ''), kecamatan)
+            WHERE nik = ?
+        ")->execute([$fullNewAddress, $rtTujuan, $rwTujuan, $kelTujuan, $kecTujuan, $nik]);
+    }
+
+    // 7. Audit Log & Notification
+    $pdo->prepare("INSERT INTO audit_log (pengajuan_id, action, actor_name, actor_role, notes, created_at) VALUES (?, 'AUTO_RELOCATED', ?, 'kelurahan', ?, NOW())")
+        ->execute([$pengajuanId, $actorName, "Kepindahan domisili disahkan Kelurahan. Alamat & wilayah akun warga otomatis dipindahkan ke: {$fullNewAddress}."]);
+
+    if (function_exists('createInAppNotification')) {
+        createInAppNotification(
+            $pdo,
+            $userId,
+            "🏠 Pindah Domisili Disetujui & Otomatis Terpindah",
+            "Selamat! Permohonan pindah domisili Anda telah disetujui hingga Kelurahan. Alamat akun Anda otomatis diperbarui ke: {$fullNewAddress} tanpa perlu daftar ulang.",
+            'surat',
+            $pengajuanId
+        );
+    }
+
+    return $fullNewAddress;
+}
+
+function resolveWilayahIdsByData($pdo, $kecamatanNama = 'Biringkanaya', $kelurahanNama = 'Laikang', $rwNomor = '03', $rtNomor = '01') {
+    $kecNama = trim((string)$kecamatanNama) ?: 'Biringkanaya';
+    $kelNama = trim((string)$kelurahanNama) ?: 'Laikang';
+    $rwNorm = normalizeWilayahNomor($rwNomor, '03');
+    $rtNorm = normalizeWilayahNomor($rtNomor, '01');
+
+    $stKec = $pdo->prepare("SELECT id FROM wilayah_kecamatan WHERE LOWER(nama) = LOWER(?) LIMIT 1");
+    $stKec->execute([$kecNama]);
+    $kecId = $stKec->fetchColumn();
+    if (!$kecId) {
+        $pdo->prepare("INSERT INTO wilayah_kecamatan (nama) VALUES (?)")->execute([$kecNama]);
+        $kecId = (int)$pdo->lastInsertId();
+    } else {
+        $kecId = (int)$kecId;
+    }
+
+    $stKel = $pdo->prepare("SELECT id FROM wilayah_kelurahan WHERE LOWER(nama) = LOWER(?) AND kecamatan_id = ? LIMIT 1");
+    $stKel->execute([$kelNama, $kecId]);
+    $kelId = $stKel->fetchColumn();
+    if (!$kelId) {
+        $pdo->prepare("INSERT INTO wilayah_kelurahan (kecamatan_id, nama) VALUES (?, ?)")->execute([$kecId, $kelNama]);
+        $kelId = (int)$pdo->lastInsertId();
+    } else {
+        $kelId = (int)$kelId;
+    }
+
+    $stRw = $pdo->prepare("SELECT id FROM wilayah_rw WHERE kelurahan_id = ? AND (nomor_rw = ? OR CAST(nomor_rw AS UNSIGNED) = CAST(? AS UNSIGNED)) LIMIT 1");
+    $stRw->execute([$kelId, $rwNorm, $rwNorm]);
+    $rwId = $stRw->fetchColumn();
+    if (!$rwId) {
+        $pdo->prepare("INSERT INTO wilayah_rw (kelurahan_id, nomor_rw) VALUES (?, ?)")->execute([$kelId, $rwNorm]);
+        $rwId = (int)$pdo->lastInsertId();
+    } else {
+        $rwId = (int)$rwId;
+    }
+
+    $stRt = $pdo->prepare("SELECT id FROM wilayah_rt WHERE rw_id = ? AND (nomor_rt = ? OR CAST(nomor_rt AS UNSIGNED) = CAST(? AS UNSIGNED)) LIMIT 1");
+    $stRt->execute([$rwId, $rtNorm, $rtNorm]);
+    $rtId = $stRt->fetchColumn();
+    if (!$rtId) {
+        $pdo->prepare("INSERT INTO wilayah_rt (rw_id, nomor_rt) VALUES (?, ?)")->execute([$rwId, $rtNorm]);
+        $rtId = (int)$pdo->lastInsertId();
+    } else {
+        $rtId = (int)$rtId;
+    }
+
+    return [$kecId, $kelId, $rwId, $rtId, $rwNorm, $rtNorm];
+}
+
+function ensureSignatureTemplateColumn($pdo) {
+    static $checked = false;
+    if ($checked) return;
+    $checked = true;
+
+    try {
+        $exists = $pdo->query("SHOW COLUMNS FROM users LIKE 'ttd_template'")->fetchAll();
+        if (empty($exists)) {
+            $pdo->exec("ALTER TABLE users ADD COLUMN `ttd_template` VARCHAR(255) DEFAULT NULL");
+        }
+        // Seed default RT & RW templates if files exist and user has no template yet
+        if (file_exists(__DIR__ . '/uploads/ttd_template/ttd_rt_default.png')) {
+            $pdo->exec("UPDATE users SET ttd_template = 'uploads/ttd_template/ttd_rt_default.png' WHERE role IN ('rt', 'rtrw') AND (ttd_template IS NULL OR ttd_template = '')");
+        }
+        if (file_exists(__DIR__ . '/uploads/ttd_template/ttd_rw_default.png')) {
+            $pdo->exec("UPDATE users SET ttd_template = 'uploads/ttd_template/ttd_rw_default.png' WHERE role = 'rw' AND (ttd_template IS NULL OR ttd_template = '')");
+        }
+    } catch (Exception $e) {
+        error_log("ensureSignatureTemplateColumn error: " . $e->getMessage());
+    }
+}
+
+function getOfficerSignatureTemplate($pdo, $role, $petugasId = 0, $rtId = 0, $rwId = 0) {
+    ensureSignatureTemplateColumn($pdo);
+
+    if ((int)$petugasId > 0) {
+        $st = $pdo->prepare("SELECT ttd_template FROM users WHERE id = ? AND ttd_template IS NOT NULL AND ttd_template != '' LIMIT 1");
+        $st->execute([(int)$petugasId]);
+        $tpl = $st->fetchColumn();
+        if ($tpl) return $tpl;
+    }
+
+    if ($role === 'rt') {
+        if ((int)$rtId > 0) {
+            $st = $pdo->prepare("SELECT ttd_template FROM users WHERE role IN ('rt', 'rtrw') AND rt_id = ? AND ttd_template IS NOT NULL AND ttd_template != '' LIMIT 1");
+            $st->execute([(int)$rtId]);
+            $tpl = $st->fetchColumn();
+            if ($tpl) return $tpl;
+        }
+        $st = $pdo->query("SELECT ttd_template FROM users WHERE role IN ('rt', 'rtrw') AND ttd_template IS NOT NULL AND ttd_template != '' LIMIT 1");
+        $tpl = $st->fetchColumn();
+        if ($tpl) return $tpl;
+        return file_exists(__DIR__ . '/uploads/ttd_template/ttd_rt_default.png') ? 'uploads/ttd_template/ttd_rt_default.png' : null;
+    }
+
+    if ($role === 'rw') {
+        if ((int)$rwId > 0) {
+            $st = $pdo->prepare("SELECT ttd_template FROM users WHERE role IN ('rw', 'rtrw') AND rw_id = ? AND ttd_template IS NOT NULL AND ttd_template != '' LIMIT 1");
+            $st->execute([(int)$rwId]);
+            $tpl = $st->fetchColumn();
+            if ($tpl) return $tpl;
+        }
+        $st = $pdo->query("SELECT ttd_template FROM users WHERE role IN ('rw', 'rtrw') AND ttd_template IS NOT NULL AND ttd_template != '' LIMIT 1");
+        $tpl = $st->fetchColumn();
+        if ($tpl) return $tpl;
+        return file_exists(__DIR__ . '/uploads/ttd_template/ttd_rw_default.png') ? 'uploads/ttd_template/ttd_rw_default.png' : null;
+    }
+
+    return null;
+}
+
+function resolveWilayahNomorByIds($pdo, $rtId = 0, $rwId = 0) {
+    $rtNomor = '01';
+    $rwNomor = '03';
+    if ((int)$rtId > 0) {
+        $st = $pdo->prepare("SELECT nomor_rt FROM wilayah_rt WHERE id = ? LIMIT 1");
+        $st->execute([(int)$rtId]);
+        $val = $st->fetchColumn();
+        if ($val !== false && $val !== '') $rtNomor = $val;
+    }
+    if ((int)$rwId > 0) {
+        $st = $pdo->prepare("SELECT nomor_rw FROM wilayah_rw WHERE id = ? LIMIT 1");
+        $st->execute([(int)$rwId]);
+        $val = $st->fetchColumn();
+        if ($val !== false && $val !== '') $rwNomor = $val;
+    }
+    return [normalizeWilayahNomor($rtNomor, '01'), normalizeWilayahNomor($rwNomor, '03')];
+}
+
+function notifyOfficerByWilayah($pdo, $targetRole, $rtId, $rwId, $rtNomor, $rwNomor, $title, $body, $notifType, $referenceId = 0) {
+    if (!function_exists('createInAppNotification')) {
+        $fcmPath = __DIR__ . '/fcm_helper.php';
+        if (file_exists($fcmPath)) {
+            require_once $fcmPath;
+        }
+    }
+    if (!function_exists('createInAppNotification')) {
+        return 0;
+    }
+
+    if ($rtNomor === '' || $rwNomor === '') {
+        list($resolvedRt, $resolvedRw) = resolveWilayahNomorByIds($pdo, $rtId, $rwId);
+        if ($rtNomor === '') $rtNomor = $resolvedRt;
+        if ($rwNomor === '') $rwNomor = $resolvedRw;
+    }
+    $rtNorm = normalizeWilayahNomor($rtNomor, '01');
+    $rwNorm = normalizeWilayahNomor($rwNomor, '03');
+    $notifiedIds = [];
+
+    if ($targetRole === 'rt') {
+        if ((int)$rtId > 0) {
+            $stmt = $pdo->prepare("SELECT id FROM users WHERE role IN ('rt', 'rtrw') AND status_akun = 'aktif' AND rt_id = ? AND (rw_id = ? OR rw_id IS NULL)");
+            $stmt->execute([(int)$rtId, (int)$rwId]);
+            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $uid) $notifiedIds[(int)$uid] = true;
+        }
+        if (empty($notifiedIds)) {
+            $stmt = $pdo->prepare("
+                SELECT u.id FROM users u
+                LEFT JOIN wilayah_rt rt ON u.rt_id = rt.id
+                LEFT JOIN wilayah_rw rw ON u.rw_id = rw.id
+                WHERE u.role IN ('rt', 'rtrw') AND u.status_akun = 'aktif'
+                  AND (rt.nomor_rt = ? OR CAST(rt.nomor_rt AS UNSIGNED) = CAST(? AS UNSIGNED))
+                  AND (rw.nomor_rw = ? OR CAST(rw.nomor_rw AS UNSIGNED) = CAST(? AS UNSIGNED) OR u.rw_id = ?)
+            ");
+            $stmt->execute([$rtNorm, $rtNorm, $rwNorm, $rwNorm, (int)$rwId]);
+            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $uid) $notifiedIds[(int)$uid] = true;
+        }
+        if (empty($notifiedIds) && (int)$rwId > 0) {
+            $stmt = $pdo->prepare("SELECT id FROM users WHERE role IN ('rt', 'rtrw') AND status_akun = 'aktif' AND rw_id = ?");
+            $stmt->execute([(int)$rwId]);
+            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $uid) $notifiedIds[(int)$uid] = true;
+        }
+        if (empty($notifiedIds)) {
+            $stmt = $pdo->query("SELECT id FROM users WHERE role IN ('rt', 'rtrw') AND status_akun = 'aktif'");
+            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $uid) $notifiedIds[(int)$uid] = true;
+        }
+    } elseif ($targetRole === 'rw') {
+        if ((int)$rwId > 0) {
+            $stmt = $pdo->prepare("SELECT id FROM users WHERE role IN ('rw', 'rtrw') AND status_akun = 'aktif' AND rw_id = ?");
+            $stmt->execute([(int)$rwId]);
+            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $uid) $notifiedIds[(int)$uid] = true;
+        }
+        if (empty($notifiedIds)) {
+            $stmt = $pdo->prepare("
+                SELECT u.id FROM users u
+                LEFT JOIN wilayah_rw rw ON u.rw_id = rw.id
+                WHERE u.role IN ('rw', 'rtrw') AND u.status_akun = 'aktif'
+                  AND (rw.nomor_rw = ? OR CAST(rw.nomor_rw AS UNSIGNED) = CAST(? AS UNSIGNED))
+            ");
+            $stmt->execute([$rwNorm, $rwNorm]);
+            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $uid) $notifiedIds[(int)$uid] = true;
+        }
+        if (empty($notifiedIds)) {
+            $stmt = $pdo->query("SELECT id FROM users WHERE role IN ('rw', 'rtrw') AND status_akun = 'aktif'");
+            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $uid) $notifiedIds[(int)$uid] = true;
+        }
+    } else {
+        $stmt = $pdo->query("SELECT id FROM users WHERE role IN ('kelurahan', 'kecamatan', 'admin') AND status_akun = 'aktif'");
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $uid) $notifiedIds[(int)$uid] = true;
+    }
+
+    $sentCount = 0;
+    foreach (array_keys($notifiedIds) as $uid) {
+        createInAppNotification($pdo, $uid, $title, $body, $notifType, (int)$referenceId);
+        $sentCount++;
+    }
+    return $sentCount;
+}
+
+function notifyKetuaRtWargaVerifikasi($pdo, $rtId, $rwId, $rtNomor, $rwNomor, $title, $body, $referenceId = 0) {
+    return notifyOfficerByWilayah($pdo, 'rt', $rtId, $rwId, $rtNomor, $rwNomor, $title, $body, 'warga_verifikasi', $referenceId);
+}
+
+

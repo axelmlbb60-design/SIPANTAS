@@ -1,5 +1,6 @@
 package com.example.sipantas
 
+import com.example.sipantas.ui.KeyboardInsetsHelper
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.annotation.SuppressLint
@@ -8,7 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.view.View
+import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -27,20 +28,19 @@ class SplashActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_splash)
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.splash_root)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
+        KeyboardInsetsHelper.apply(findViewById(R.id.splash_root))
+
+        // ATURAN REVISI: Splashscreen TIDAK BOLEH DISKIP & DURASI SAMPAI SELESAI
+        // 1. Blokir tombol kembali (Back Button) selama splash screen berjalan
+        onBackPressedDispatcher.addCallback(this) {
+            // Splashscreen tidak dapat dilewati atau dibatalkan dengan menekan tombol back
         }
 
-        // Tap anywhere to skip straight to next screen
-        findViewById<View>(R.id.splash_root).setOnClickListener {
-            navigateToMain()
-        }
-
+        // 2. Animasi Lottie berputar utuh sampai selesai (repeatCount = 0)
         try {
             val lottieView = findViewById<LottieAnimationView>(R.id.lottieAnimationView)
-            lottieView.speed = 1.25f
+            lottieView.speed = 1.0f
+            lottieView.repeatCount = 0
 
             lottieView.addAnimatorListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
@@ -48,11 +48,14 @@ class SplashActivity : AppCompatActivity() {
                 }
             })
 
-            // Fallback timeout in case animation fails to trigger onAnimationEnd
-            fallbackHandler.postDelayed(fallbackRunnable, 5500)
+            // Mulai animasi
+            lottieView.playAnimation()
+
+            // Batas pengaman keselamatan (8.5 detik) agar animasi 6.6 detik berputar tuntas tanpa terpotong
+            fallbackHandler.postDelayed(fallbackRunnable, 8500)
         } catch (e: Exception) {
-            // Graceful fallback if lottie fails
-            fallbackHandler.postDelayed(fallbackRunnable, 2000)
+            // Fallback durasi standar jika Lottie mengalami kendala internal
+            fallbackHandler.postDelayed(fallbackRunnable, 3500)
         }
     }
 

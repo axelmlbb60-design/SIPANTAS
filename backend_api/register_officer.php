@@ -18,13 +18,16 @@ if (empty($role) || empty($nama) || empty($password)) {
     responseJson(false, "Peran, nama lengkap, dan kata sandi wajib diisi!");
 }
 
-// Normalise role
+// Normalise role (RT dan RW dipisah)
 $roleDb = 'warga';
-if (stripos($role, 'rt') !== false || stripos($role, 'rw') !== false) {
-    $roleDb = 'rtrw';
-} elseif (stripos($role, 'kelurahan') !== false || stripos($role, 'petugas') !== false || stripos($role, 'kecamatan') !== false) {
-    $roleDb = 'kecamatan';
-} elseif (stripos($role, 'admin') !== false) {
+$roleLower = strtolower($role);
+if ($roleLower === 'rw' || (stripos($roleLower, 'rw') !== false && stripos($roleLower, 'rt') === false)) {
+    $roleDb = 'rw';
+} elseif ($roleLower === 'rt' || stripos($roleLower, 'rt') !== false) {
+    $roleDb = 'rt';
+} elseif (stripos($roleLower, 'kelurahan') !== false || stripos($roleLower, 'petugas') !== false || stripos($roleLower, 'kecamatan') !== false) {
+    $roleDb = 'kelurahan';
+} elseif (stripos($roleLower, 'admin') !== false) {
     $roleDb = 'admin';
 }
 
@@ -50,13 +53,14 @@ if (mysqli_stmt_num_rows($check) > 0) {
 // Insert new officer user
 $alamat = "Wilayah Penugasan SIPANTAS";
 $statusAkun = "aktif";
+$hashedPassword = password_hash($password, PASSWORD_BCRYPT);
 
 $stmt = mysqli_prepare($koneksi, "INSERT INTO users 
     (nik, nama_lengkap, no_hp, nip, email, sk_pengangkatan, kode_undangan, password, role, kecamatan_id, kelurahan_id, rw_id, rt_id, status_akun, alamat_ktp, alamat_domisili)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)");
 
 mysqli_stmt_bind_param($stmt, "sssssssssiiisss", 
-    $nik, $nama, $no_hp, $nip, $email, $sk_pengangkatan, $kode_undangan, $password, $roleDb, 
+    $nik, $nama, $no_hp, $nip, $email, $sk_pengangkatan, $kode_undangan, $hashedPassword, $roleDb, 
     $kelurahan_id, $rw_id, $rt_id, $statusAkun, $alamat, $alamat
 );
 
