@@ -92,6 +92,8 @@ CREATE TABLE `users` (
   `tipe_penduduk` enum('tetap','sementara_kos') DEFAULT 'tetap',
   `alamat_ktp` text DEFAULT NULL,
   `alamat_domisili` text DEFAULT NULL,
+  `kota` varchar(100) DEFAULT 'Makassar',
+  `provinsi` varchar(100) DEFAULT 'Sulawesi Selatan',
   `foto_ktp` varchar(255) DEFAULT NULL,
   `foto_profil` varchar(255) DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
@@ -140,6 +142,14 @@ CREATE TABLE `pengajuan_surat` (
   `catatan_penolakan` text DEFAULT NULL,
   `qr_code_token` varchar(100) DEFAULT NULL,
   `tanggal_selesai` datetime DEFAULT NULL,
+  `pindah_alamat_jalan` text DEFAULT NULL,
+  `pindah_rt` varchar(10) DEFAULT NULL,
+  `pindah_rw` varchar(10) DEFAULT NULL,
+  `pindah_kelurahan` varchar(100) DEFAULT NULL,
+  `pindah_kecamatan` varchar(100) DEFAULT NULL,
+  `pindah_kota` varchar(100) DEFAULT NULL,
+  `pindah_provinsi` varchar(100) DEFAULT NULL,
+  `pindah_alasan` text DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
@@ -148,7 +158,7 @@ CREATE TABLE `pengajuan_surat` (
   CONSTRAINT `pengajuan_surat_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=16 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO `pengajuan_surat` VALUES 
+INSERT INTO `pengajuan_surat` (`id`, `nomor_surat`, `user_id`, `jenis_surat`, `keperluan`, `dokumen_lampiran`, `tujuan_wilayah`, `status`, `jadwal_hari_kedatangan`, `jadwal_tanggal_kedatangan`, `jadwal_waktu_kedatangan`, `catatan_kelurahan`, `tanda_tangan_rt`, `tanda_tangan_rw`, `catatan_penolakan`, `qr_code_token`, `tanggal_selesai`, `created_at`, `updated_at`) VALUES 
 (1,'SKD-0311-007',1,'Surat Keterangan Domisili','Persyaratan melamar pekerjaan dan administrasi perbankan','uploads/dokumen/berkas_pendukung_sample.jpg','ktp_asli','menunggu_rw',NULL,NULL,NULL,NULL,'uploads/signatures/sample_rt.png',NULL,NULL,NULL,NULL,'2026-11-17 06:26:43','2026-11-24 05:08:22'),
 (2,'SP-0311-002',1,'Surat Pengantar RT / RW','Pengurusan pembuatan Kartu Keluarga baru di Kelurahan','uploads/dokumen/berkas_pendukung_sample.jpg','ktp_asli','selesai','Senin','2026-11-25','09:00 - 11:30 WITA','Silakan datang membawa dokumen fisik asli','data:image/png;base64,sample_signature','data:image/png;base64,sample_signature',NULL,'SIPANTAS-VERIF-73710101-002','2026-11-24 10:00:00','2026-11-17 06:26:43','2026-11-24 05:08:22'),
 (3,'SKTM-261117-510',6,'Surat Keterangan Tidak Mampu','Keperluan beasiswa kuliah','uploads/dokumen/berkas_pendukung_sample.jpg','ktp_asli','selesai','Selasa','2026-11-26','10:00 - 12:00 WITA','Dokumen telah lengkap','uploads/signatures/sample_rt.png','uploads/signatures/sample_rw.png',NULL,'SIPANTAS-20261124-00003-5AC0A811','2026-11-24 12:49:13','2026-11-17 09:51:27','2026-11-24 05:08:22'),
@@ -169,7 +179,7 @@ CREATE TABLE `antrean_layanan` (
   `status` enum('menunggu','dipanggil','selesai','batal') DEFAULT 'menunggu',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `nomor_tiket` (`nomor_tiket`),
+  UNIQUE KEY `uniq_tanggal_tiket` (`tanggal`, `nomor_tiket`),
   KEY `user_id` (`user_id`),
   CONSTRAINT `antrean_layanan_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -289,6 +299,8 @@ CREATE TABLE `data_warga_kk` (
   `rw_nomor` varchar(5) NOT NULL DEFAULT '03',
   `kelurahan` varchar(50) NOT NULL DEFAULT 'Laikang',
   `kecamatan` varchar(50) NOT NULL DEFAULT 'Biringkanaya',
+  `kota` varchar(100) DEFAULT 'Makassar',
+  `provinsi` varchar(100) DEFAULT 'Sulawesi Selatan',
   `nama_ayah` varchar(100) DEFAULT '-',
   `nama_ibu` varchar(100) DEFAULT '-',
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),

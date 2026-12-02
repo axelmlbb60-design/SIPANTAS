@@ -1,6 +1,7 @@
 <?php
 require_once "config.php";
 require_once "fcm_helper.php";
+require_once "relocation_helper.php";
 
 $nik = isset($_POST['nik']) ? trim($_POST['nik']) : '';
 $nama = isset($_POST['nama_lengkap']) ? trim($_POST['nama_lengkap']) : '';
@@ -10,13 +11,17 @@ $kecamatan_id = isset($_POST['kecamatan_id']) ? intval($_POST['kecamatan_id']) :
 $kelurahan_id = isset($_POST['kelurahan_id']) ? intval($_POST['kelurahan_id']) : 1;
 $rw_id = isset($_POST['rw_id']) ? intval($_POST['rw_id']) : 0;
 $rt_id = isset($_POST['rt_id']) ? intval($_POST['rt_id']) : 0;
+$postRtNomor = isset($_POST['rt_nomor']) ? trim($_POST['rt_nomor']) : '';
+$postRwNomor = isset($_POST['rw_nomor']) ? trim($_POST['rw_nomor']) : '';
 $tipe_penduduk = isset($_POST['tipe_penduduk']) ? trim($_POST['tipe_penduduk']) : 'tetap';
 $alamat_ktp = isset($_POST['alamat_ktp']) ? trim($_POST['alamat_ktp']) : '';
 $alamat_domisili = isset($_POST['alamat_domisili']) ? trim($_POST['alamat_domisili']) : '';
 
 // 1. Tarik data dari database master Kartu Keluarga (data_warga_kk) atau data_penduduk
-$rtNomor = '01';
-$rwNomor = '03';
+$rtNomor = $postRtNomor !== '' ? $postRtNomor : '01';
+$rwNomor = $postRwNomor !== '' ? $postRwNomor : '03';
+$kelNama = 'Laikang';
+$kecNama = 'Biringkanaya';
 
 $kkStmt = $pdo->prepare("SELECT * FROM data_warga_kk WHERE nik = ? LIMIT 1");
 $kkStmt->execute([$nik]);
@@ -38,6 +43,12 @@ if ($dataKK) {
     if (!empty($dataKK['rw_nomor'])) {
         $rwNomor = $dataKK['rw_nomor'];
     }
+    if (!empty($dataKK['kelurahan'])) {
+        $kelNama = $dataKK['kelurahan'];
+    }
+    if (!empty($dataKK['kecamatan'])) {
+        $kecNama = $dataKK['kecamatan'];
+    }
     if (empty($alamat_ktp)) {
         $alamat_ktp = $dataKK['alamat_lengkap'] ?? ($dataKK['alamat_ktp'] ?? '');
     }
@@ -45,6 +56,9 @@ if ($dataKK) {
         $alamat_domisili = $alamat_ktp;
     }
 }
+
+$rtNomor = normalizeWilayahNomor($rtNomor, '01');
+$rwNomor = normalizeWilayahNomor($rwNomor, '03');
 
 // Validasi kelengkapan form
 if (empty($nik) || empty($nama) || empty($phone) || empty($password)) {
@@ -61,38 +75,23 @@ if (!$dataKK) {
     responseJson(false, "NIK $nik tidak terdaftar dalam database kependudukan Kelurahan Laikang. Hubungi pengurus RT/RW setempat.");
 }
 
-// Cek apakah NIK sudah pernah terdaftar
-$check = $pdo->prepare("SELECT id, nama_lengkap FROM users WHERE nik = ?");
+// Cek apakah NIK sudah pernah terdaftar lengkap
+$check = $pdo->prepare("SELECT id, nama_lengkap, no_hp, status_akun FROM users WHERE nik = ?");
 $check->execute([$nik]);
-if ($existing = $check->fetch()) {
-    responseJson(false, "NIK $nik sudah terdaftar di sistem SIPANTAS atas nama {$existing['nama_lengkap']}!");
+$existingUserRow = $check->fetch();
+if ($existingUserRow && (!empty($existingUserRow['no_hp']) || $existingUserRow['status_akun'] === 'aktif')) {
+    responseJson(false, "NIK $nik sudah terdaftar di sistem SIPANTAS atas nama {$existingUserRow['nama_lengkap']}!");
 }
 
-// 2. Pemetaan Wilayah RT dan RW secara Akurat
-if ($rw_id <= 0) {
-    $findRw = $pdo->prepare("SELECT id FROM wilayah_rw WHERE nomor_rw = ? AND kelurahan_id = 1 LIMIT 1");
-    $findRw->execute([$rwNomor]);
-    $rwRow = $findRw->fetch();
-    if ($rwRow) {
-        $rw_id = (int)$rwRow['id'];
-    } else {
-        $insRw = $pdo->prepare("INSERT INTO wilayah_rw (kelurahan_id, nomor_rw) VALUES (1, ?)");
-        $insRw->execute([$rwNomor]);
-        $rw_id = (int)$pdo->lastInsertId();
-    }
-}
-
-if ($rt_id <= 0) {
-    $findRt = $pdo->prepare("SELECT id FROM wilayah_rt WHERE nomor_rt = ? AND rw_id = ? LIMIT 1");
-    $findRt->execute([$rtNomor, $rw_id]);
-    $rtRow = $findRt->fetch();
-    if ($rtRow) {
-        $rt_id = (int)$rtRow['id'];
-    } else {
-        $insRt = $pdo->prepare("INSERT INTO wilayah_rt (rw_id, nomor_rt) VALUES (?, ?)");
-        $insRt->execute([$rw_id, $rtNomor]);
-        $rt_id = (int)$pdo->lastInsertId();
-    }
+// 2. Pemetaan Wilayah Kec/Kel/RW/RT secara Akurat (selalu prioritaskan data kependudukan/input nomor)
+if ($rw_id <= 0 || $rt_id <= 0 || !empty($dataKK['rt_nomor']) || $postRtNomor !== '') {
+    list($kecamatan_id, $kelurahan_id, $rw_id, $rt_id, $rwNomor, $rtNomor) = resolveWilayahIdsByData(
+        $pdo,
+        $kecNama,
+        $kelNama,
+        $rwNomor,
+        $rtNomor
+    );
 }
 
 // Handle upload foto KTP / dokumen (Maks 5 MB, JPG/PNG/PDF)
@@ -126,40 +125,61 @@ if (isset($_FILES['foto_ktp']) && $_FILES['foto_ktp']['error'] === UPLOAD_ERR_OK
 // Hash password dengan bcrypt
 $hashedPassword = password_hash($password, PASSWORD_BCRYPT);
 
-// Simpan akun warga dengan status 'menunggu_verifikasi'
-$insert = "INSERT INTO users 
-           (nik, nama_lengkap, no_hp, password, role, kecamatan_id, kelurahan_id, rw_id, rt_id, status_akun, tipe_penduduk, alamat_ktp, alamat_domisili, foto_ktp, created_at, updated_at) 
-           VALUES (?, ?, ?, ?, 'warga', ?, ?, ?, ?, 'menunggu_verifikasi', ?, ?, ?, ?, NOW(), NOW())";
+$noKk = $dataKK['no_kk'] ?? null;
+$jenisKelamin = $dataKK['jenis_kelamin'] ?? null;
+$tempatLahir = $dataKK['tempat_lahir'] ?? null;
+$tanggalLahir = $dataKK['tanggal_lahir'] ?? null;
+$agama = $dataKK['agama'] ?? null;
+$pendidikan = $dataKK['pendidikan'] ?? null;
+$pekerjaan = $dataKK['jenis_pekerjaan'] ?? ($dataKK['pekerjaan'] ?? null);
+$statusKawin = $dataKK['status_perkawinan'] ?? ($dataKK['status_kawin'] ?? null);
+$kota = $dataKK['kota'] ?? 'Makassar';
+$provinsi = $dataKK['provinsi'] ?? 'Sulawesi Selatan';
 
-$stmt = $pdo->prepare($insert);
-$executed = $stmt->execute([
-    $nik, $nama, $phone, $hashedPassword, 
-    $kecamatan_id, $kelurahan_id, $rw_id, $rt_id, 
-    $tipe_penduduk, $alamat_ktp, $alamat_domisili, $foto_ktp
-]);
+if ($existingUserRow) {
+    $upd = $pdo->prepare("
+        UPDATE users SET
+            nama_lengkap = ?, no_kk = COALESCE(?, no_kk), no_hp = ?, password = ?,
+            kecamatan_id = ?, kelurahan_id = ?, rw_id = ?, rt_id = ?,
+            status_akun = 'menunggu_verifikasi', tipe_penduduk = ?,
+            jenis_kelamin = COALESCE(?, jenis_kelamin), tempat_lahir = COALESCE(?, tempat_lahir),
+            tanggal_lahir = COALESCE(?, tanggal_lahir), agama = COALESCE(?, agama),
+            pendidikan = COALESCE(?, pendidikan), pekerjaan = COALESCE(?, pekerjaan),
+            status_kawin = COALESCE(?, status_kawin),
+            alamat_ktp = ?, alamat_domisili = ?, kota = ?, provinsi = ?, foto_ktp = ?, updated_at = NOW()
+        WHERE id = ?
+    ");
+    $executed = $upd->execute([
+        $nama, $noKk, $phone, $hashedPassword,
+        $kecamatan_id, $kelurahan_id, $rw_id, $rt_id,
+        $tipe_penduduk, $jenisKelamin, $tempatLahir, $tanggalLahir, $agama,
+        $pendidikan, $pekerjaan, $statusKawin,
+        $alamat_ktp, $alamat_domisili, $kota, $provinsi, $foto_ktp,
+        $existingUserRow['id']
+    ]);
+    $newId = (int)$existingUserRow['id'];
+} else {
+    // Simpan akun warga dengan status 'menunggu_verifikasi' beserta biodata dari KK
+    $insert = "INSERT INTO users 
+               (nik, no_kk, username, nama_lengkap, no_hp, password, role, kecamatan_id, kelurahan_id, rw_id, rt_id, status_akun, tipe_penduduk, jenis_kelamin, tempat_lahir, tanggal_lahir, agama, pendidikan, pekerjaan, status_kawin, alamat_ktp, alamat_domisili, kota, provinsi, foto_ktp, created_at, updated_at) 
+               VALUES (?, ?, ?, ?, ?, ?, 'warga', ?, ?, ?, ?, 'menunggu_verifikasi', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())";
+
+    $stmt = $pdo->prepare($insert);
+    $executed = $stmt->execute([
+        $nik, $noKk, $nik, $nama, $phone, $hashedPassword, 
+        $kecamatan_id, $kelurahan_id, $rw_id, $rt_id, 
+        $tipe_penduduk, $jenisKelamin, $tempatLahir, $tanggalLahir, $agama,
+        $pendidikan, $pekerjaan, $statusKawin,
+        $alamat_ktp, $alamat_domisili, $kota, $provinsi, $foto_ktp
+    ]);
+    $newId = $executed ? (int)$pdo->lastInsertId() : 0;
+}
 
 if ($executed) {
-    $newId = (int)$pdo->lastInsertId();
-
-    // 3. Kirim notifikasi HANYA ke Ketua RT di wilayah domisili warga bersangkutan
-    $targetRt = null;
-    if ($rt_id > 0) {
-        $rtStmt = $pdo->prepare("SELECT id, nama_lengkap FROM users WHERE role IN ('rt', 'rtrw') AND rt_id = ? AND (rw_id = ? OR rw_id IS NULL) LIMIT 1");
-        $rtStmt->execute([$rt_id, $rw_id]);
-        $targetRt = $rtStmt->fetch();
-
-        if (!$targetRt) {
-            $rtStmt = $pdo->prepare("SELECT id, nama_lengkap FROM users WHERE role IN ('rt', 'rtrw') AND rt_id = ? LIMIT 1");
-            $rtStmt->execute([$rt_id]);
-            $targetRt = $rtStmt->fetch();
-        }
-    }
-
-    if ($targetRt) {
-        $notifTitle = "👤 Warga Baru Menunggu Verifikasi";
-        $notifBody = "Warga {$nama} (RT {$rtNomor} / RW {$rwNomor}) baru saja mendaftar. Silakan periksa dokumen KTP/KK dan verifikasi akun.";
-        createInAppNotification($pdo, $targetRt['id'], $notifTitle, $notifBody, 'warga_verifikasi', $newId);
-    }
+    // 3. Kirim notifikasi ke Ketua RT di wilayah domisili warga bersangkutan (dengan fallback RT/RW terkait)
+    $notifTitle = "👤 Warga Baru Menunggu Verifikasi";
+    $notifBody = "Warga {$nama} (RT {$rtNomor} / RW {$rwNomor}) baru saja mendaftar. Silakan periksa dokumen KTP/KK dan verifikasi akun.";
+    notifyKetuaRtWargaVerifikasi($pdo, $rt_id, $rw_id, $rtNomor, $rwNomor, $notifTitle, $notifBody, $newId);
 
     responseJson(true, "Registrasi berhasil! Akun Anda sedang dalam proses verifikasi oleh Ketua RT setempat.", [
         "id" => $newId,

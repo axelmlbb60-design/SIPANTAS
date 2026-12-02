@@ -8,6 +8,16 @@ import retrofit2.http.*
 
 interface ApiService {
 
+    // Healthcheck / Server Connectivity Ping
+    @GET("ping.php")
+    fun pingServer(): Call<ApiResponse<Map<String, Any>>>
+
+    // Profile Sync (Auto-Relocation & Up-to-date Biodata)
+    @GET("get_profile.php")
+    fun getProfile(
+        @Query("user_id") userId: Int
+    ): Call<ApiResponse<UserModel>>
+
     // Auth
     @FormUrlEncoded
     @POST("login.php")
@@ -32,7 +42,9 @@ interface ApiService {
         @Part("kelurahan_id") kelId: RequestBody?,
         @Part("rw_id") rwId: RequestBody?,
         @Part("rt_id") rtId: RequestBody?,
-        @Part fotoKtp: MultipartBody.Part?
+        @Part fotoKtp: MultipartBody.Part?,
+        @Part("rw_nomor") rwNomor: RequestBody? = null,
+        @Part("rt_nomor") rtNomor: RequestBody? = null
     ): Call<ApiResponse<UserModel>>
 
     // Wilayah
@@ -75,7 +87,8 @@ interface ApiService {
         @Field("action") action: String, // 'setujui' or 'tolak'
         @Field("petugas_nama") nama: String,
         @Field("alasan") alasan: String? = null,
-        @Field("signature_base64") signature: String? = null
+        @Field("signature_base64") signature: String? = null,
+        @Field("petugas_id") petugasId: Int? = null
     ): Call<ApiResponse<Map<String, Any>>>
 
     @FormUrlEncoded
@@ -85,7 +98,8 @@ interface ApiService {
         @Field("action") action: String, // 'setujui' or 'tolak'
         @Field("petugas_nama") nama: String,
         @Field("alasan") alasan: String? = null,
-        @Field("signature_base64") signature: String? = null
+        @Field("signature_base64") signature: String? = null,
+        @Field("petugas_id") petugasId: Int? = null
     ): Call<ApiResponse<Map<String, Any>>>
 
     @FormUrlEncoded
@@ -131,7 +145,23 @@ interface ApiService {
         @Field("catatan") catatan: String? = null
     ): Call<ApiResponse<Map<String, Any>>>
 
-    // Pindah Domisili (dengan Dokumen Pendukung)
+    // Pindah Domisili (Terstruktur RT, RW, Kel, Kec, Kota, Prov + Lampiran)
+    @Multipart
+    @POST("warga_pindah.php")
+    fun ajukanPindahMultipart(
+        @Part("action") action: RequestBody,
+        @Part("user_id") userId: RequestBody,
+        @Part("alamat_jalan") alamatJalan: RequestBody,
+        @Part("rt_tujuan") rtTujuan: RequestBody,
+        @Part("rw_tujuan") rwTujuan: RequestBody,
+        @Part("kelurahan_tujuan") kelurahanTujuan: RequestBody,
+        @Part("kecamatan_tujuan") kecamatanTujuan: RequestBody,
+        @Part("kota_tujuan") kotaTujuan: RequestBody,
+        @Part("provinsi_tujuan") provinsiTujuan: RequestBody,
+        @Part("alasan_pindah") alasanPindah: RequestBody,
+        @Part dokumenPendukung: MultipartBody.Part?
+    ): Call<ApiResponse<Map<String, Any>>>
+
     @FormUrlEncoded
     @POST("warga_pindah.php")
     fun ajukanPindah(
@@ -165,6 +195,17 @@ interface ApiService {
         @Field("tanggal") tanggal: String,
         @Field("sesi") sesi: String,
         @Field("nomor_tiket") nomorTiket: String? = null
+    ): Call<ApiResponse<AntreanItem>>
+
+    @FormUrlEncoded
+    @POST("antrean.php")
+    fun updateAntrean(
+        @Field("action") action: String = "update",
+        @Field("id") id: Int,
+        @Field("user_id") userId: Int,
+        @Field("layanan") layanan: String,
+        @Field("tanggal") tanggal: String,
+        @Field("sesi") sesi: String
     ): Call<ApiResponse<AntreanItem>>
 
     @FormUrlEncoded

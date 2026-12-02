@@ -1,6 +1,7 @@
 <?php
 require_once "config.php";
 require_once "fcm_helper.php";
+require_once "relocation_helper.php";
 
 $user_id = isset($_POST['user_id']) ? intval($_POST['user_id']) : 0;
 $jenis_surat = isset($_POST['jenis_surat']) ? trim($_POST['jenis_surat']) : '';
@@ -49,10 +50,18 @@ try {
 
     // Generate nomor surat otomatis
     $prefix = "SRT";
-    if (stripos($jenis_surat, "Domisili") !== false) $prefix = "SKD";
-    else if (stripos($jenis_surat, "Pengantar") !== false) $prefix = "SP";
-    else if (stripos($jenis_surat, "Tidak Mampu") !== false || stripos($jenis_surat, "SKTM") !== false) $prefix = "SKTM";
+    if (stripos($jenis_surat, "Domisili") !== false || stripos($jenis_surat, "KTP Sementara") !== false) $prefix = "SKD";
+    else if (stripos($jenis_surat, "SKCK") !== false || stripos($jenis_surat, "Berkelakuan") !== false) $prefix = "SKCK";
+    else if (stripos($jenis_surat, "Belum Pernah Menikah") !== false) $prefix = "SPBM";
+    else if (stripos($jenis_surat, "Menikah") !== false) $prefix = "SPN";
+    else if (stripos($jenis_surat, "Tidak Mampu") !== false || stripos($jenis_surat, "Kurang Mampu") !== false || stripos($jenis_surat, "SKTM") !== false) $prefix = "SKTM";
+    else if (stripos($jenis_surat, "Berpenghasilan") !== false) $prefix = "SKBP";
+    else if (stripos($jenis_surat, "Keramaian") !== false) $prefix = "SPIK";
+    else if (stripos($jenis_surat, "SPPT") !== false || stripos($jenis_surat, "PBB") !== false) $prefix = "SPBB";
+    else if (stripos($jenis_surat, "Ahli Waris") !== false) $prefix = "SKAW";
+    else if (stripos($jenis_surat, "Tanah") !== false || stripos($jenis_surat, "Rumah") !== false) $prefix = "SKKT";
     else if (stripos($jenis_surat, "Usaha") !== false || stripos($jenis_surat, "SKU") !== false) $prefix = "SKU";
+    else if (stripos($jenis_surat, "Pengantar") !== false) $prefix = "SP";
 
     $nomor_surat = $prefix . "-" . date("ymd") . "-" . rand(100, 999);
 
@@ -68,31 +77,10 @@ try {
     $logStmt = $pdo->prepare($logSql);
     $logStmt->execute([$pengajuan_id, $user['nama_lengkap']]);
 
-    // Kirim Push Notification & In-App Alert HANYA ke Ketua RT wilayah warga bersangkutan
-    $targetRt = null;
-    if (!empty($user['rt_id'])) {
-        $rtStmt = $pdo->prepare("
-            SELECT id, nama_lengkap 
-            FROM users 
-            WHERE role IN ('rt', 'rtrw') AND rt_id = ? AND (rw_id = ? OR rw_id IS NULL) 
-            LIMIT 1
-        ");
-        $rtStmt->execute([$user['rt_id'], $user['rw_id']]);
-        $targetRt = $rtStmt->fetch();
-
-        if (!$targetRt) {
-            $rtStmt = $pdo->prepare("SELECT id, nama_lengkap FROM users WHERE role IN ('rt', 'rtrw') AND rt_id = ? LIMIT 1");
-            $rtStmt->execute([$user['rt_id']]);
-            $targetRt = $rtStmt->fetch();
-        }
-    }
-
-    // Jika Ketua RT wilayah bersangkutan ditemukan, kirim notifikasi khusus ke beliau saja
-    if ($targetRt) {
-        $notifTitle = "📬 Permohonan Surat Baru Masuk!";
-        $notifBody = "Warga {$user['nama_lengkap']} (RT Anda) baru saja mengajukan {$jenis_surat} ({$nomor_surat}). Menunggu verifikasi & tanda tangan digital Ketua RT.";
-        createInAppNotification($pdo, $targetRt['id'], $notifTitle, $notifBody, 'pengajuan_baru', $pengajuan_id);
-    }
+    // Kirim Push Notification & In-App Alert ke Ketua RT wilayah warga bersangkutan
+    $notifTitle = "📬 Permohonan Surat Baru Masuk!";
+    $notifBody = "Warga {$user['nama_lengkap']} baru saja mengajukan {$jenis_surat} ({$nomor_surat}). Menunggu persetujuan Ketua RT.";
+    notifyOfficerByWilayah($pdo, 'rt', $user['rt_id'], $user['rw_id'], '', '', $notifTitle, $notifBody, 'pengajuan_baru', $pengajuan_id);
 
     // Beri konfirmasi notifikasi kepada warga pemohon
     createInAppNotification($pdo, $user_id, "📬 Permohonan Surat Terkirim", "Permohonan {$jenis_surat} ({$nomor_surat}) berhasil diajukan dan sedang menunggu verifikasi Ketua RT wilayah Anda.", 'pengajuan_baru', $pengajuan_id);

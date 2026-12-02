@@ -35,27 +35,50 @@ $pesanWa = "*SIPANTAS - KELURAHAN LAIKANG*\n"
 
 try {
     // Nonaktifkan OTP lama yang belum diverifikasi untuk nomor ini
-    $stmtExpire = $pdo->prepare("UPDATE otp_verifikasi SET status = 'expired' WHERE (no_hp = ? OR no_hp = ?) AND status = 'pending'");
-    $stmtExpire->execute([$no_hp, $waPhone]);
+    $stmtExpire = $pdo->prepare("UPDATE otp_verifikasi SET status = 'expired' WHERE (no_hp = ? OR no_hp = ? OR no_hp = ?) AND status = 'pending'");
+    $stmtExpire->execute([$no_hp, $cleanPhone, $waPhone]);
 
     // Simpan OTP baru ke database (berlaku 10 menit)
     $stmtInsert = $pdo->prepare("INSERT INTO otp_verifikasi (no_hp, kode_otp, status, pesan_wa, expires_at, created_at) 
                                  VALUES (?, ?, 'pending', ?, DATE_ADD(NOW(), INTERVAL 10 MINUTE), NOW())");
     $stmtInsert->execute([$waPhone, $otp, $pesanWa]);
 
-    // Buat deep link WhatsApp (WA Ku)
-    $waUrl = "https://api.whatsapp.com/send?phone=" . $waPhone . "&text=" . urlencode($pesanWa);
-    $waShortUrl = "https://wa.me/" . $waPhone . "?text=" . urlencode($pesanWa);
+    // Kirim kode OTP ke WhatsApp warga via API Fonnte.com
+    $fonnte = sendWhatsAppFonnte($waPhone, $pesanWa);
+    $fonnteSent = !empty($fonnte['sent']);
+    $fonnteConfigured = !empty($fonnte['configured']);
 
-    responseJson(true, "Kode verifikasi berhasil dibuat dan dikirim otomatis melalui WA Ku ke nomor {$no_hp}", [
+    // Jika token Fonnte sudah diisi namun API Fonnte menolak pengiriman
+    if ($fonnteConfigured && !$fonnteSent) {
+        responseJson(false, "Gagal mengirim OTP WhatsApp via Fonnte: " . ($fonnte['reason'] ?? 'Periksa token & status device Fonnte Anda.'), [
+            'no_hp' => $no_hp,
+            'wa_phone' => $waPhone,
+            'fonnte_sent' => false,
+            'fonnte_configured' => true,
+            'fonnte_reason' => $fonnte['reason'] ?? ''
+        ], 502);
+    }
+
+    $waShortUrl = "https://wa.me/" . $waPhone;
+    $msgText = $fonnteSent
+        ? "Kode OTP telah dikirim ke WhatsApp {$no_hp} melalui Fonnte."
+        : "Kode OTP dibuat. Token Fonnte belum diisi pada config.php; gunakan mode uji coba atau isi FONNTE_TOKEN.";
+
+    $payload = [
         'no_hp' => $no_hp,
         'wa_phone' => $waPhone,
-        'kode_otp' => $otp,
-        'pesan_wa' => $pesanWa,
-        'wa_url' => $waUrl,
+        'fonnte_sent' => $fonnteSent,
+        'fonnte_configured' => $fonnteConfigured,
         'wa_short_url' => $waShortUrl,
         'expires_in_minutes' => 10
-    ]);
+    ];
+    // Hanya sertakan kode_otp jika token Fonnte belum dikonfigurasi (untuk pengujian lokal)
+    if (!$fonnteSent) {
+        $payload['kode_otp'] = $otp;
+        $payload['pesan_wa'] = $pesanWa;
+    }
+
+    responseJson(true, $msgText, $payload);
 
 } catch (PDOException $e) {
     responseJson(false, "Database error: " . $e->getMessage(), null, 500);

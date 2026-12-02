@@ -422,7 +422,7 @@
                     android:textColor="@color/text_secondary"
                     android:textSize="13sp" />
 
-                <!-- Banner SMS Otomatis -->
+                <!-- Banner Verifikasi WhatsApp (Fonnte) -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -440,7 +440,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="✉️"
+                            android:text="💬"
                             android:textSize="22sp"
                             android:layout_marginEnd="10dp" />
 
@@ -453,7 +453,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Verifikasi Otomatis via SMS"
+                                android:text="Verifikasi via WhatsApp"
                                 android:textColor="@color/text_primary"
                                 android:textSize="13sp"
                                 android:textStyle="bold" />
@@ -463,20 +463,20 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Kode OTP telah dikirim melalui pesan SMS ke nomor Anda"
+                                android:text="Kode OTP dikirim melalui WhatsApp ke nomor Anda"
                                 android:textColor="@color/text_secondary"
                                 android:textSize="12sp" />
                         </LinearLayout>
                     </LinearLayout>
 
-                    <!-- Tombol Buka Aplikasi Pesan (SMS) -->
+                    <!-- Tombol Buka Aplikasi WhatsApp -->
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_open_wa"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:backgroundTint="@color/brand_primary"
-                        android:text="Buka Pesan Masuk (SMS)"
+                        android:backgroundTint="#16A34A"
+                        android:text="Buka WhatsApp"
                         android:textAllCaps="false"
                         android:textColor="@android:color/white"
                         android:textSize="13sp"
@@ -506,7 +506,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="Kirim ulang kode via SMS"
+                    android:text="Kirim ulang kode via WhatsApp"
                     android:textColor="@color/brand_primary"
                     android:textSize="13sp"
                     android:textStyle="bold" />

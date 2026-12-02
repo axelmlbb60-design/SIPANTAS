@@ -1,5 +1,6 @@
 package com.example.sipantas
 
+import com.example.sipantas.ui.KeyboardInsetsHelper
 import android.app.ProgressDialog
 import android.content.Intent
 import android.net.Uri
@@ -66,11 +67,7 @@ class LaporanListActivity : AppCompatActivity() {
 
         sessionManager = SessionManager(this)
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.laporan_list_root)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
-        }
+        KeyboardInsetsHelper.apply(findViewById(R.id.laporan_list_root))
 
         findViewById<ImageView>(R.id.btn_back).setOnClickListener {
             finish()
@@ -136,8 +133,8 @@ class LaporanListActivity : AppCompatActivity() {
     private fun loadReports() {
         val apiService = ApiClient.getService(this)
         val role = sessionManager.getRole().lowercase()
-        val rtId = if (role == "rt") sessionManager.getRt().toIntOrNull() else null
-        val rwId = if (role == "rw") sessionManager.getRw().toIntOrNull() else null
+        val rtId = if (role == "rt" && sessionManager.getRtId() > 0) sessionManager.getRtId() else null
+        val rwId = if (role == "rw" && sessionManager.getRwId() > 0) sessionManager.getRwId() else null
 
         apiService.getLaporanList(rtId = rtId, rwId = rwId)
             .enqueue(object : Callback<ApiResponse<List<LaporanItem>>> {

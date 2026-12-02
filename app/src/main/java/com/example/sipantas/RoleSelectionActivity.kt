@@ -1,5 +1,6 @@
 package com.example.sipantas
 
+import com.example.sipantas.ui.KeyboardInsetsHelper
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -17,11 +18,7 @@ class RoleSelectionActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_role_selection)
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.role_root)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
-        }
+        KeyboardInsetsHelper.apply(findViewById(R.id.role_root))
 
         findViewById<ImageView>(R.id.btn_back).setOnClickListener {
             finish()

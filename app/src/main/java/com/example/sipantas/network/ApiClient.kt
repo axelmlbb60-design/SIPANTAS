@@ -2,6 +2,7 @@ package com.example.sipantas.network
 
 import android.content.Context
 import com.example.sipantas.data.SessionManager
+import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody
@@ -26,10 +27,21 @@ object ApiClient {
                 level = HttpLoggingInterceptor.Level.BODY
             }
 
+            // Header agar HTTPS tunnel (ngrok / localtunnel / cloudflared) tidak diblokir interstitial HTML
+            val tunnelHeaderInterceptor = Interceptor { chain ->
+                val req = chain.request().newBuilder()
+                    .header("ngrok-skip-browser-warning", "true")
+                    .header("Bypass-Tunnel-Reminder", "true")
+                    .header("Accept", "application/json")
+                    .build()
+                chain.proceed(req)
+            }
+
             val okHttpClient = OkHttpClient.Builder()
-                .connectTimeout(15, TimeUnit.SECONDS)
-                .readTimeout(20, TimeUnit.SECONDS)
-                .writeTimeout(20, TimeUnit.SECONDS)
+                .connectTimeout(30, TimeUnit.SECONDS)
+                .readTimeout(30, TimeUnit.SECONDS)
+                .writeTimeout(30, TimeUnit.SECONDS)
+                .addInterceptor(tunnelHeaderInterceptor)
                 .addInterceptor(loggingInterceptor)
                 .build()
 

@@ -185,7 +185,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:lineSpacingExtra="3dp"
-                    android:text="Program Studi Teknik Komputer dan Jaringan\nJurusan Teknik Elektro — Politeknik Negeri Ujung Pandang (2026)\n\n• Axel Zhaesar Tandibua (47124010) — Ketua Tim\n• Adriansa Mowemba (47124008) — Anggota\n• Khusnul Imratussaliha (47124014) — Anggota\n\nDosen Pengampu:\nPulung Hendro Prastyo, S.S.T., M.Eng."
+                    android:text="Program Studi Teknik Komputer dan Jaringan\nJurusan Teknik Informatika dan Komputer — Politeknik Negeri Ujung Pandang (2026)\n\n• Axel Zhaesar Tandibua (47124010) — Ketua Tim\n• Adriansa Mowemba (47124008) — Anggota\n• Khusnul Imratussaliha (47124014) — Anggota\n\nDosen Pengampu:\nPulung Hendro Prastyo, S.S.T., M.Eng."
                     android:textColor="@color/text_secondary"
                     android:textSize="12.5sp" />
             </LinearLayout>

@@ -1,5 +1,9 @@
 <?php
 require_once 'config.php';
+require_once 'fcm_helper.php';
+require_once 'relocation_helper.php';
+
+ensurePindahColumns($pdo);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     responseJson(false, "Method tidak diizinkan", null, 405);
@@ -25,7 +29,7 @@ if ($action !== 'setujui' && $action !== 'tolak') {
 }
 
 try {
-    $stmtCheck = $pdo->prepare("SELECT id, status, nomor_surat, user_id FROM pengajuan_surat WHERE id = ?");
+    $stmtCheck = $pdo->prepare("SELECT * FROM pengajuan_surat WHERE id = ?");
     $stmtCheck->execute([$pengajuanId]);
     $current = $stmtCheck->fetch();
 
@@ -34,7 +38,6 @@ try {
     }
 
     if ($action === 'setujui') {
-        // Generate a cryptographically secure validation token for the QR Code
         $qrToken = 'SIPANTAS-' . date('Ymd') . '-' . str_pad($pengajuanId, 5, '0', STR_PAD_LEFT) . '-' . strtoupper(bin2hex(random_bytes(4)));
         $newStatus = 'selesai';
 
@@ -73,18 +76,21 @@ try {
         $stmtLog->execute([$pengajuanId, $petugasNama, $notes]);
 
         // Notifikasi ke warga
-        require_once 'fcm_helper.php';
-        $notifBody = "Surat {$current['nomor_surat']} telah disahkan Kelurahan! Jadwal kedatangan Anda: Hari $jadwalHari, tanggal $jadwalTanggal pukul $jadwalWaktu di Kantor Kelurahan Laikang.";
-        createInAppNotification($pdo, $current['user_id'], "🎉 Surat Selesai & Jadwal Kedatangan Ditetapkan", $notifBody, 'pengajuan_selesai', $pengajuanId);
+        $notifBody = "Surat {$current['nomor_surat']} ({$current['jenis_surat']}) telah disahkan Kelurahan! Jadwal kedatangan Anda: Hari $jadwalHari, tanggal $jadwalTanggal pukul $jadwalWaktu di Kantor Kelurahan Laikang.";
+        createInAppNotification($pdo, $current['user_id'], "🎉 Surat Selesai & Jadwal Kedatangan Ditetapkan", $notifBody, 'surat', $pengajuanId);
 
-        responseJson(true, "Surat resmi berhasil disetujui dan jadwal kedatangan warga telah ditetapkan", [
+        // Otomatis pindahkan alamat & wilayah warga jika ini permohonan Pindah Domisili
+        $relocatedAddress = processAutoRelocation($pdo, $pengajuanId, $petugasNama);
+
+        responseJson(true, $relocatedAddress ? "Surat pindah domisili disahkan & alamat warga otomatis dipindahkan ke: $relocatedAddress" : "Surat resmi berhasil disetujui dan jadwal kedatangan warga telah ditetapkan", [
             'pengajuan_id' => $pengajuanId,
             'status' => $newStatus,
             'qr_code_token' => $qrToken,
             'jadwal_hari' => $jadwalHari,
             'jadwal_tanggal' => $jadwalTanggal,
             'jadwal_waktu' => $jadwalWaktu,
-            'catatan_kelurahan' => $catatanKelurahan
+            'catatan_kelurahan' => $catatanKelurahan,
+            'relocated_address' => $relocatedAddress
         ]);
 
     } else { // 'tolak'
@@ -96,13 +102,18 @@ try {
         $stmtUpdate = $pdo->prepare("UPDATE pengajuan_surat SET status = ?, catatan_penolakan = ?, updated_at = NOW() WHERE id = ?");
         $stmtUpdate->execute([$newStatus, $alasan, $pengajuanId]);
 
+        // Jika pindah domisili ditolak, kembalikan status_akun ke 'aktif'
+        if (stripos($current['jenis_surat'] ?? '', 'pindah') !== false) {
+            $pdo->prepare("UPDATE users SET status_akun = 'aktif', updated_at = NOW() WHERE id = ? AND status_akun = 'proses_pindah'")
+                ->execute([$current['user_id']]);
+        }
+
         // Audit log
         $stmtLog = $pdo->prepare("INSERT INTO audit_log (pengajuan_id, action, actor_name, actor_role, notes, created_at) VALUES (?, 'REJECTED_KELURAHAN', ?, 'kelurahan', ?, NOW())");
         $stmtLog->execute([$pengajuanId, $petugasNama, "Ditolak oleh Kelurahan: " . $alasan]);
 
         // Notifikasi ke warga
-        require_once 'fcm_helper.php';
-        createInAppNotification($pdo, $current['user_id'], "❌ Pengesahan Surat Ditolak", "Surat {$current['nomor_surat']} ditolak oleh Kelurahan. Catatan: $alasan", 'pengajuan_ditolak', $pengajuanId);
+        createInAppNotification($pdo, $current['user_id'], "❌ Pengesahan Surat Ditolak", "Surat {$current['nomor_surat']} ditolak oleh Kelurahan. Catatan: $alasan", 'surat', $pengajuanId);
 
         responseJson(true, "Pengajuan ditolak oleh pihak Kelurahan", [
             'pengajuan_id' => $pengajuanId,

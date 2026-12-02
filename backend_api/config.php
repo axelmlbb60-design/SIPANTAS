@@ -39,12 +39,17 @@ try {
 }
 
 function getBaseUrl() {
-    $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? "https://" : "http://";
-    $host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'localhost';
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')
+        || (!empty($_SERVER['HTTP_CF_VISITOR']) && strpos($_SERVER['HTTP_CF_VISITOR'], 'https') !== false);
+    $protocol = $isHttps ? "https://" : "http://";
+    $host = !empty($_SERVER['HTTP_X_FORWARDED_HOST'])
+        ? trim(explode(',', $_SERVER['HTTP_X_FORWARDED_HOST'])[0])
+        : (isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'localhost');
     return $protocol . $host . '/api_sipantas';
 }
 
-function responseJson($success, $message, $data = null) {
+function responseJson($success, $message, $data = null, $httpCode = 200) {
     $res = [
         "success" => $success,
         "message" => $message
@@ -54,5 +59,70 @@ function responseJson($success, $message, $data = null) {
     }
     echo json_encode($res, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
     exit;
+}
+
+// Konfigurasi Token API Fonnte.com untuk pengiriman OTP WhatsApp
+if (!defined('FONNTE_TOKEN')) {
+    define('FONNTE_TOKEN', getenv('FONNTE_TOKEN') ?: 'MASUKKAN_TOKEN_FONNTE_ANDA');
+}
+
+function sendWhatsAppFonnte($targetPhone, $message) {
+    $token = defined('FONNTE_TOKEN') ? trim(FONNTE_TOKEN) : '';
+    if (empty($token) || $token === 'MASUKKAN_TOKEN_FONNTE_ANDA') {
+        return [
+            'sent' => false,
+            'configured' => false,
+            'reason' => 'Token Fonnte belum dikonfigurasi pada config.php (FONNTE_TOKEN).'
+        ];
+    }
+
+    $curl = curl_init();
+    curl_setopt_array($curl, [
+        CURLOPT_URL => 'https://api.fonnte.com/send',
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_ENCODING => '',
+        CURLOPT_MAXREDIRS => 10,
+        CURLOPT_TIMEOUT => 15,
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
+        CURLOPT_CUSTOMREQUEST => 'POST',
+        CURLOPT_POSTFIELDS => [
+            'target' => $targetPhone,
+            'message' => $message,
+            'countryCode' => '62',
+        ],
+        CURLOPT_HTTPHEADER => [
+            'Authorization: ' . $token
+        ],
+    ]);
+
+    $response = curl_exec($curl);
+    $curlErr = curl_error($curl);
+    curl_close($curl);
+
+    if ($curlErr) {
+        return [
+            'sent' => false,
+            'configured' => true,
+            'reason' => 'Gagal menghubungi server Fonnte: ' . $curlErr
+        ];
+    }
+
+    $decoded = json_decode((string)$response, true);
+    if (is_array($decoded) && !empty($decoded['status'])) {
+        return [
+            'sent' => true,
+            'configured' => true,
+            'reason' => 'Pesan WhatsApp berhasil dikirim via Fonnte',
+            'response' => $decoded
+        ];
+    }
+
+    return [
+        'sent' => false,
+        'configured' => true,
+        'reason' => is_array($decoded) && !empty($decoded['reason']) ? $decoded['reason'] : 'Gagal mengirim WhatsApp via Fonnte',
+        'response' => $decoded
+    ];
 }
 ?>

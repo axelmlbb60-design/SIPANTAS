@@ -25,6 +25,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $alamat = trim($_POST['alamat_lengkap'] ?? 'Jl. Poros Laikang');
         $rt = trim($_POST['rt_nomor'] ?? '01');
         $rw = trim($_POST['rw_nomor'] ?? '03');
+        $kelurahan = trim($_POST['kelurahan'] ?? 'Laikang');
+        $kecamatan = trim($_POST['kecamatan'] ?? 'Biringkanaya');
+        $kota = trim($_POST['kota'] ?? 'Makassar');
+        $provinsi = trim($_POST['provinsi'] ?? 'Sulawesi Selatan');
         $namaAyah = trim($_POST['nama_ayah'] ?? '-');
         $namaIbu = trim($_POST['nama_ibu'] ?? '-');
 
@@ -50,28 +54,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         // Simpan ke data_warga_kk
                         $stmt = $pdo->prepare("
                             INSERT INTO data_warga_kk 
-                            (no_kk, nik, nama_lengkap, jenis_kelamin, tempat_lahir, tanggal_lahir, agama, pendidikan, jenis_pekerjaan, status_perkawinan, status_hubungan_keluarga, kewarganegaraan, alamat_lengkap, rt_nomor, rw_nomor, kelurahan, kecamatan, nama_ayah, nama_ibu)
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'WNI', ?, ?, ?, 'Laikang', 'Biringkanaya', ?, ?)
+                            (no_kk, nik, nama_lengkap, jenis_kelamin, tempat_lahir, tanggal_lahir, agama, pendidikan, jenis_pekerjaan, status_perkawinan, status_hubungan_keluarga, kewarganegaraan, alamat_lengkap, rt_nomor, rw_nomor, kelurahan, kecamatan, kota, provinsi, nama_ayah, nama_ibu)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'WNI', ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         ");
                         $stmt->execute([
                             $noKk, $nik, $namaLengkap, $jenisKelamin, $tempatLahir, $tanggalLahir, 
                             $agama, $pendidikan, $pekerjaan, $statusPerkawinan, $statusHubungan, 
-                            $alamat, $rt, $rw, $namaAyah, $namaIbu
+                            $alamat, $rt, $rw, $kelurahan, $kecamatan, $kota, $provinsi, $namaAyah, $namaIbu
                         ]);
 
                         // Sinkronkan juga ke data_penduduk
                         $stmtPenduduk = $pdo->prepare("
                             INSERT INTO data_penduduk (nik, no_kk, nama_lengkap, jenis_kelamin, tempat_lahir, tanggal_lahir, agama, pendidikan, pekerjaan, status_kawin, alamat_ktp, rt_nomor, rw_nomor, kelurahan, kecamatan)
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Laikang', 'Biringkanaya')
-                            ON DUPLICATE KEY UPDATE no_kk = VALUES(no_kk), nama_lengkap = VALUES(nama_lengkap), pekerjaan = VALUES(pekerjaan), pendidikan = VALUES(pendidikan)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            ON DUPLICATE KEY UPDATE no_kk = VALUES(no_kk), nama_lengkap = VALUES(nama_lengkap), pekerjaan = VALUES(pekerjaan), pendidikan = VALUES(pendidikan), alamat_ktp = VALUES(alamat_ktp), rt_nomor = VALUES(rt_nomor), rw_nomor = VALUES(rw_nomor), kelurahan = VALUES(kelurahan), kecamatan = VALUES(kecamatan)
                         ");
                         $jkCode = ($jenisKelamin === 'Perempuan') ? 'P' : 'L';
                         $stmtPenduduk->execute([
                             $nik, $noKk, $namaLengkap, $jkCode, $tempatLahir, $tanggalLahir, 
-                            $agama, $pendidikan, $pekerjaan, $statusPerkawinan, $alamat, $rt, $rw
+                            $agama, $pendidikan, $pekerjaan, $statusPerkawinan, $alamat, $rt, $rw, $kelurahan, $kecamatan
                         ]);
 
-                        $msg = "Data warga baru berhasil ditambahkan ke database Kartu Keluarga! Warga bersangkutan kini dapat membuat akun di aplikasi SIPANTAS menggunakan NIK tersebut.";
+                        $msg = "Data biodata warga {$namaLengkap} (NIK {$nik}) berhasil disimpan ke Pangkalan Data KK! Warga dapat melakukan registrasi di aplikasi menggunakan NIK ini agar datanya ditarik otomatis untuk diverifikasi Ketua RT.";
                         $msgType = 'success';
                     }
                 } else {
@@ -81,13 +85,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         UPDATE data_warga_kk SET
                             no_kk = ?, nik = ?, nama_lengkap = ?, jenis_kelamin = ?, tempat_lahir = ?, tanggal_lahir = ?,
                             agama = ?, pendidikan = ?, jenis_pekerjaan = ?, status_perkawinan = ?, status_hubungan_keluarga = ?,
-                            alamat_lengkap = ?, rt_nomor = ?, rw_nomor = ?, nama_ayah = ?, nama_ibu = ?
+                            alamat_lengkap = ?, rt_nomor = ?, rw_nomor = ?, kelurahan = ?, kecamatan = ?, kota = ?, provinsi = ?, nama_ayah = ?, nama_ibu = ?
                         WHERE id = ?
                     ");
                     $stmt->execute([
                         $noKk, $nik, $namaLengkap, $jenisKelamin, $tempatLahir, $tanggalLahir, 
                         $agama, $pendidikan, $pekerjaan, $statusPerkawinan, $statusHubungan, 
-                        $alamat, $rt, $rw, $namaAyah, $namaIbu, $wargaId
+                        $alamat, $rt, $rw, $kelurahan, $kecamatan, $kota, $provinsi, $namaAyah, $namaIbu, $wargaId
                     ]);
 
                     // Update data_penduduk
@@ -95,13 +99,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $stmtPenduduk = $pdo->prepare("
                         UPDATE data_penduduk SET
                             no_kk = ?, nama_lengkap = ?, jenis_kelamin = ?, tempat_lahir = ?, tanggal_lahir = ?,
-                            agama = ?, pendidikan = ?, pekerjaan = ?, status_kawin = ?, alamat_ktp = ?, rt_nomor = ?, rw_nomor = ?
+                            agama = ?, pendidikan = ?, pekerjaan = ?, status_kawin = ?, alamat_ktp = ?, rt_nomor = ?, rw_nomor = ?, kelurahan = ?, kecamatan = ?
                         WHERE nik = ?
                     ");
                     $stmtPenduduk->execute([
                         $noKk, $namaLengkap, $jkCode, $tempatLahir, $tanggalLahir,
-                        $agama, $pendidikan, $pekerjaan, $statusPerkawinan, $alamat, $rt, $rw, $nik
+                        $agama, $pendidikan, $pekerjaan, $statusPerkawinan, $alamat, $rt, $rw, $kelurahan, $kecamatan, $nik
                     ]);
+
+                    // Sinkronkan juga ke users jika sudah punya akun
+                    $pdo->prepare("
+                        UPDATE users SET no_kk = ?, nama_lengkap = ?, jenis_kelamin = ?, tempat_lahir = ?, tanggal_lahir = ?, agama = ?, pendidikan = ?, pekerjaan = ?, status_kawin = ?, alamat_ktp = ?, kota = ?, provinsi = ?, updated_at = NOW()
+                        WHERE nik = ?
+                    ")->execute([$noKk, $namaLengkap, $jenisKelamin, $tempatLahir, $tanggalLahir, $agama, $pendidikan, $pekerjaan, $statusPerkawinan, $alamat, $kota, $provinsi, $nik]);
 
                     $msg = "Data Kartu Keluarga warga berhasil diperbarui!";
                     $msgType = 'success';
@@ -238,13 +248,15 @@ $wargaList = $stmt->fetchAll();
                     <th>Pendidikan &amp; Pekerjaan</th>
                     <th>Agama &amp; Status</th>
                     <th>Alamat (RT/RW)</th>
+                    <th>Kelurahan</th>
+                    <th>Kecamatan</th>
                     <th class="text-center">Aksi</th>
                 </tr>
             </thead>
             <tbody class="small">
                 <?php if (empty($wargaList)): ?>
                     <tr>
-                        <td colspan="9" class="text-center py-4 text-muted">Tidak ada data warga Kartu Keluarga yang sesuai.</td>
+                        <td colspan="11" class="text-center py-4 text-muted">Tidak ada data warga Kartu Keluarga yang sesuai.</td>
                     </tr>
                 <?php else: ?>
                     <?php $no = 1; foreach ($wargaList as $w): ?>
@@ -281,6 +293,8 @@ $wargaList = $stmt->fetchAll();
                                 <div class="text-truncate" style="max-width: 180px;"><?= htmlspecialchars($w['alamat_lengkap']) ?></div>
                                 <small class="text-primary fw-bold">RT <?= htmlspecialchars($w['rt_nomor']) ?> / RW <?= htmlspecialchars($w['rw_nomor']) ?></small>
                             </td>
+                            <td><?= htmlspecialchars(!empty($w['kelurahan']) ? $w['kelurahan'] : 'Laikang') ?></td>
+                            <td><?= htmlspecialchars(!empty($w['kecamatan']) ? $w['kecamatan'] : 'Biringkanaya') ?></td>
                             <td class="text-center">
                                 <div class="btn-group btn-group-sm">
                                     <button type="button" class="btn btn-outline-primary" 
@@ -307,7 +321,7 @@ $wargaList = $stmt->fetchAll();
 
 <!-- Modal Tambah Data Warga (Kartu Keluarga) -->
 <div class="modal fade" id="modalTambahWarga" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header bg-primary text-white">
                 <h6 class="modal-title fw-bold"><i class="fa-solid fa-address-card me-2"></i>Tambah Data Warga Baru (Kartu Keluarga)</h6>
@@ -427,7 +441,7 @@ $wargaList = $stmt->fetchAll();
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer bg-light">
+                <div class="modal-footer bg-light justify-content-between">
                     <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
                     <button type="submit" class="btn btn-primary btn-sm fw-bold">
                         <i class="fa-solid fa-save me-1"></i>Simpan ke Database KK
@@ -440,7 +454,7 @@ $wargaList = $stmt->fetchAll();
 
 <!-- Modal Edit Data Warga -->
 <div class="modal fade" id="modalEditWarga" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header bg-dark text-white">
                 <h6 class="modal-title fw-bold"><i class="fa-solid fa-pen-to-square me-2"></i>Perbarui Data Kartu Keluarga</h6>
@@ -490,21 +504,63 @@ $wargaList = $stmt->fetchAll();
                             <label class="form-label small fw-bold">Jenis Pekerjaan</label>
                             <input type="text" name="jenis_pekerjaan" id="editPekerjaan" class="form-control form-control-sm" required>
                         </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Status Perkawinan</label>
+                            <select name="status_perkawinan" id="editStatusKawin" class="form-select form-select-sm">
+                                <option value="Belum Kawin">Belum Kawin</option>
+                                <option value="Kawin">Kawin</option>
+                                <option value="Cerai Hidup">Cerai Hidup</option>
+                                <option value="Cerai Mati">Cerai Mati</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Status Hubungan Keluarga</label>
+                            <select name="status_hubungan_keluarga" id="editStatusHubungan" class="form-select form-select-sm">
+                                <option value="Kepala Keluarga">Kepala Keluarga</option>
+                                <option value="Istri">Istri</option>
+                                <option value="Anak">Anak</option>
+                                <option value="Famili Lain">Famili Lain</option>
+                            </select>
+                        </div>
                         <div class="col-12">
                             <label class="form-label small fw-bold">Alamat Lengkap</label>
                             <input type="text" name="alamat_lengkap" id="editAlamat" class="form-control form-control-sm" required>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-3">
                             <label class="form-label small fw-bold">Nomor RT</label>
                             <input type="text" name="rt_nomor" id="editRt" class="form-control form-control-sm" required>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-3">
                             <label class="form-label small fw-bold">Nomor RW</label>
                             <input type="text" name="rw_nomor" id="editRw" class="form-control form-control-sm" required>
                         </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">Kelurahan</label>
+                            <input type="text" name="kelurahan" id="editKelurahan" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">Kecamatan</label>
+                            <input type="text" name="kecamatan" id="editKecamatan" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Kota / Kabupaten</label>
+                            <input type="text" name="kota" id="editKota" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Provinsi</label>
+                            <input type="text" name="provinsi" id="editProvinsi" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Nama Ayah</label>
+                            <input type="text" name="nama_ayah" id="editAyah" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Nama Ibu</label>
+                            <input type="text" name="nama_ibu" id="editIbu" class="form-control form-control-sm">
+                        </div>
                     </div>
                 </div>
-                <div class="modal-footer bg-light">
+                <div class="modal-footer bg-light justify-content-between">
                     <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
                     <button type="submit" class="btn btn-dark btn-sm fw-bold">Simpan Perubahan</button>
                 </div>
@@ -525,9 +581,17 @@ function editWargaModal(data) {
     document.getElementById('editAgama').value = data.agama || 'Islam';
     document.getElementById('editPendidikan').value = data.pendidikan || '';
     document.getElementById('editPekerjaan').value = data.jenis_pekerjaan || data.pekerjaan || '';
+    document.getElementById('editStatusKawin').value = data.status_perkawinan || 'Belum Kawin';
+    document.getElementById('editStatusHubungan').value = data.status_hubungan_keluarga || 'Anak';
     document.getElementById('editAlamat').value = data.alamat_lengkap || '';
     document.getElementById('editRt').value = data.rt_nomor || '01';
     document.getElementById('editRw').value = data.rw_nomor || '03';
+    document.getElementById('editKelurahan').value = data.kelurahan || 'Laikang';
+    document.getElementById('editKecamatan').value = data.kecamatan || 'Biringkanaya';
+    document.getElementById('editKota').value = data.kota || 'Makassar';
+    document.getElementById('editProvinsi').value = data.provinsi || 'Sulawesi Selatan';
+    document.getElementById('editAyah').value = data.nama_ayah || '-';
+    document.getElementById('editIbu').value = data.nama_ibu || '-';
 
     var myModal = new bootstrap.Modal(document.getElementById('modalEditWarga'));
     myModal.show();

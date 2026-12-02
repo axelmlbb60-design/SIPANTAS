@@ -12,6 +12,56 @@ if ($adminRole !== 'admin') {
 
 $msg = '';
 $msgType = '';
+ensureSignatureTemplateColumn($pdo);
+
+function validatePejabatTtdUpload(&$errorMsg) {
+    if (!isset($_FILES['ttd_file']) || $_FILES['ttd_file']['error'] === UPLOAD_ERR_NO_FILE) {
+        return true;
+    }
+    if ($_FILES['ttd_file']['error'] !== UPLOAD_ERR_OK) {
+        $errorMsg = "Gagal mengunggah file tanda tangan (kode error: " . $_FILES['ttd_file']['error'] . ").";
+        return false;
+    }
+    $ext = strtolower(pathinfo($_FILES['ttd_file']['name'], PATHINFO_EXTENSION));
+    if (!in_array($ext, ['png', 'jpg', 'jpeg'])) {
+        $errorMsg = "Format file TTD harus PNG, JPG, atau JPEG!";
+        return false;
+    }
+    if ($_FILES['ttd_file']['size'] > 2 * 1024 * 1024) {
+        $errorMsg = "Ukuran file TTD maksimal 2 MB!";
+        return false;
+    }
+    return true;
+}
+
+function savePejabatTtdTemplate($role, $userId) {
+    $dir = __DIR__ . '/../uploads/ttd_template';
+    if (!is_dir($dir)) {
+        mkdir($dir, 0777, true);
+    }
+    $safeRole = preg_replace('/[^a-z]/', '', strtolower((string)$role)) ?: 'rt';
+
+    if (!empty($_POST['ttd_canvas_base64'])) {
+        $cleaned = preg_replace('#^data:image/\w+;base64,#i', '', trim($_POST['ttd_canvas_base64']));
+        $decoded = base64_decode($cleaned);
+        if ($decoded !== false && strlen($decoded) > 50) {
+            $filename = 'ttd_' . $safeRole . '_' . (int)$userId . '_' . time() . '.png';
+            file_put_contents($dir . '/' . $filename, $decoded);
+            return 'uploads/ttd_template/' . $filename;
+        }
+    }
+
+    if (isset($_FILES['ttd_file']) && $_FILES['ttd_file']['error'] === UPLOAD_ERR_OK) {
+        $ext = strtolower(pathinfo($_FILES['ttd_file']['name'], PATHINFO_EXTENSION));
+        if (in_array($ext, ['png', 'jpg', 'jpeg'])) {
+            $fileOut = 'ttd_' . $safeRole . '_' . (int)$userId . '_' . time() . '.' . $ext;
+            if (move_uploaded_file($_FILES['ttd_file']['tmp_name'], $dir . '/' . $fileOut)) {
+                return 'uploads/ttd_template/' . $fileOut;
+            }
+        }
+    }
+    return null;
+}
 
 // Handle Tambah / Edit / Hapus Akun RT / RW
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -33,11 +83,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $role = 'rt';
         }
 
+        $uploadErr = '';
         if (empty($namaLengkap) || empty($nik) || empty($username) || empty($password)) {
             $msg = "Nama lengkap, NIK, username, dan kata sandi wajib diisi!";
             $msgType = 'danger';
         } elseif (strlen($nik) !== 16 || !ctype_digit($nik)) {
             $msg = "Nomor NIK harus terdiri dari 16 digit angka!";
+            $msgType = 'danger';
+        } elseif (!validatePejabatTtdUpload($uploadErr)) {
+            $msg = $uploadErr;
             $msgType = 'danger';
         } else {
             try {
@@ -87,12 +141,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $stmt->execute([$nik, $namaLengkap, $username, $noHp, $email, $hash, $role, $rwId, $rtId, $alamatTugas, $alamatTugas]);
 
                     // Audit Log
-                    $newId = $pdo->lastInsertId();
+                    $newId = (int)$pdo->lastInsertId();
+                    $savedTtd = savePejabatTtdTemplate($role, $newId);
+                    if (!empty($savedTtd)) {
+                        $pdo->prepare("UPDATE users SET ttd_template = ? WHERE id = ?")->execute([$savedTtd, $newId]);
+                    }
+
                     $roleLabel = ($role === 'rt') ? "Ketua RT {$nomorRt} / RW {$nomorRw}" : "Ketua RW {$nomorRw}";
                     $logStmt = $pdo->prepare("INSERT INTO audit_log (pengajuan_id, action, actor_name, actor_role, notes, created_at) VALUES (0, 'CREATE_OFFICER', ?, 'admin', ?, NOW())");
-                    $logStmt->execute([$adminNama, "Administrator menambahkan akun {$roleLabel} baru: {$namaLengkap} (@{$username})"]);
+                    $logStmt->execute([$adminNama, "Administrator menambahkan akun {$roleLabel} baru: {$namaLengkap} (@{$username})" . (!empty($savedTtd) ? " beserta TTD template" : "")]);
 
-                    $msg = "Akun {$roleLabel} baru ({$namaLengkap}) berhasil ditambahkan ke sistem! Pejabat bersangkutan dapat langsung login.";
+                    $msg = "Akun {$roleLabel} baru ({$namaLengkap}) berhasil ditambahkan ke sistem!" . (!empty($savedTtd) ? " Template TTD resmi berhasil disimpan." : " Pejabat bersangkutan dapat langsung login.");
                     $msgType = 'success';
                 }
             } catch (PDOException $e) {
@@ -102,7 +161,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    // UPDATE DATA PEJABAT / RESET PASSWORD
+    // UPDATE DATA PEJABAT / WILAYAH / RESET PASSWORD
     elseif ($action === 'update_pejabat') {
         $userId = (int)($_POST['user_id'] ?? 0);
         $namaLengkap = trim($_POST['nama_lengkap'] ?? '');
@@ -110,10 +169,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $username = trim($_POST['username'] ?? '');
         $noHp = trim($_POST['no_hp'] ?? '');
         $email = trim($_POST['email'] ?? '');
+        $nomorRw = trim($_POST['nomor_rw'] ?? '03');
+        $nomorRt = trim($_POST['nomor_rt'] ?? '01');
         $newPassword = trim($_POST['new_password'] ?? '');
 
+        $uploadErr = '';
         if ($userId <= 0 || empty($namaLengkap) || empty($nik) || empty($username)) {
             $msg = "Nama lengkap, NIK, dan username wajib diisi!";
+            $msgType = 'danger';
+        } elseif (!validatePejabatTtdUpload($uploadErr)) {
+            $msg = $uploadErr;
             $msgType = 'danger';
         } else {
             try {
@@ -124,21 +189,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $msg = "Username '{$username}' sudah digunakan oleh akun lain.";
                     $msgType = 'warning';
                 } else {
+                    $curRole = $pdo->prepare("SELECT role FROM users WHERE id = ?");
+                    $curRole->execute([$userId]);
+                    $pejRole = $curRole->fetchColumn() ?: 'rt';
+
+                    // Resolve RW
+                    $rwStmt = $pdo->prepare("SELECT id FROM wilayah_rw WHERE nomor_rw = ? AND kelurahan_id = 1 LIMIT 1");
+                    $rwStmt->execute([$nomorRw]);
+                    $rwId = $rwStmt->fetchColumn();
+                    if (!$rwId) {
+                        $insRw = $pdo->prepare("INSERT INTO wilayah_rw (kelurahan_id, nomor_rw) VALUES (1, ?)");
+                        $insRw->execute([$nomorRw]);
+                        $rwId = $pdo->lastInsertId();
+                    }
+
+                    $rtId = null;
+                    if ($pejRole === 'rt') {
+                        $rtStmt = $pdo->prepare("SELECT id FROM wilayah_rt WHERE nomor_rt = ? AND rw_id = ? LIMIT 1");
+                        $rtStmt->execute([$nomorRt, $rwId]);
+                        $rtId = $rtStmt->fetchColumn();
+                        if (!$rtId) {
+                            $insRt = $pdo->prepare("INSERT INTO wilayah_rt (rw_id, nomor_rt) VALUES (?, ?)");
+                            $insRt->execute([$rwId, $nomorRt]);
+                            $rtId = $pdo->lastInsertId();
+                        }
+                    }
+
                     if (!empty($newPassword)) {
                         $hash = password_hash($newPassword, PASSWORD_BCRYPT);
-                        $stmt = $pdo->prepare("UPDATE users SET nama_lengkap = ?, nik = ?, username = ?, no_hp = ?, email = ?, password = ?, updated_at = NOW() WHERE id = ?");
-                        $stmt->execute([$namaLengkap, $nik, $username, $noHp, $email, $hash, $userId]);
+                        $stmt = $pdo->prepare("UPDATE users SET nama_lengkap = ?, nik = ?, username = ?, no_hp = ?, email = ?, rw_id = ?, rt_id = ?, password = ?, updated_at = NOW() WHERE id = ?");
+                        $stmt->execute([$namaLengkap, $nik, $username, $noHp, $email, $rwId, $rtId, $hash, $userId]);
                     } else {
-                        $stmt = $pdo->prepare("UPDATE users SET nama_lengkap = ?, nik = ?, username = ?, no_hp = ?, email = ?, updated_at = NOW() WHERE id = ?");
-                        $stmt->execute([$namaLengkap, $nik, $username, $noHp, $email, $userId]);
+                        $stmt = $pdo->prepare("UPDATE users SET nama_lengkap = ?, nik = ?, username = ?, no_hp = ?, email = ?, rw_id = ?, rt_id = ?, updated_at = NOW() WHERE id = ?");
+                        $stmt->execute([$namaLengkap, $nik, $username, $noHp, $email, $rwId, $rtId, $userId]);
+                    }
+
+                    $savedTtd = savePejabatTtdTemplate($pejRole, $userId);
+                    if (!empty($savedTtd)) {
+                        $pdo->prepare("UPDATE users SET ttd_template = ? WHERE id = ?")->execute([$savedTtd, $userId]);
                     }
 
                     // Audit Log
                     $logStmt = $pdo->prepare("INSERT INTO audit_log (pengajuan_id, action, actor_name, actor_role, notes, created_at) VALUES (0, 'UPDATE_OFFICER', ?, 'admin', ?, NOW())");
-                    $note = "Administrator memperbarui data akun pejabat ID #{$userId} ({$namaLengkap})" . (!empty($newPassword) ? " dan mereset kata sandi" : "");
+                    $note = "Administrator memperbarui data akun pejabat ID #{$userId} ({$namaLengkap})" . (!empty($newPassword) ? " dan mereset kata sandi" : "") . (!empty($savedTtd) ? " serta memperbarui template TTD" : "");
                     $logStmt->execute([$adminNama, $note]);
 
-                    $msg = "Data pejabat dan kata sandi berhasil diperbarui! Pejabat dapat langsung login menggunakan data terbaru.";
+                    $msg = "Data pejabat, wilayah tugas, dan kata sandi berhasil diperbarui!" . (!empty($savedTtd) ? " Template TTD berhasil diperbarui." : "");
                     $msgType = 'success';
                 }
             } catch (PDOException $e) {
@@ -173,15 +269,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Fetch all RT & RW Accounts
-$stmt = $pdo->query("
+// Fetch all RT & RW Accounts with filter
+$roleFilter = trim($_GET['role_filter'] ?? '');
+$search = trim($_GET['search'] ?? '');
+
+$sqlOfficers = "
     SELECT u.*, rt.nomor_rt, rw.nomor_rw
     FROM users u
     LEFT JOIN wilayah_rt rt ON u.rt_id = rt.id
     LEFT JOIN wilayah_rw rw ON u.rw_id = rw.id
     WHERE u.role IN ('rt', 'rw')
-    ORDER BY u.role ASC, rw.nomor_rw ASC, rt.nomor_rt ASC
-");
+";
+$paramsOff = [];
+if (in_array($roleFilter, ['rt', 'rw'])) {
+    $sqlOfficers .= " AND u.role = ?";
+    $paramsOff[] = $roleFilter;
+}
+if (!empty($search)) {
+    $sqlOfficers .= " AND (u.nama_lengkap LIKE ? OR u.username LIKE ? OR u.nik LIKE ?)";
+    $paramsOff[] = "%$search%";
+    $paramsOff[] = "%$search%";
+    $paramsOff[] = "%$search%";
+}
+$sqlOfficers .= " ORDER BY u.role ASC, rw.nomor_rw ASC, rt.nomor_rt ASC";
+$stmt = $pdo->prepare($sqlOfficers);
+$stmt->execute($paramsOff);
 $officers = $stmt->fetchAll();
 
 $totalRt = 0;
@@ -254,6 +366,28 @@ foreach ($officers as $off) {
     </div>
 </div>
 
+<!-- Filter & Search Pejabat -->
+<div class="card-custom p-3 mb-4">
+    <form method="GET" action="pejabat_rtrw.php" class="row g-2 align-items-center justify-content-between">
+        <div class="col-md-5">
+            <input type="text" name="search" class="form-control form-control-sm" placeholder="Cari nama, NIK, atau username pejabat..." value="<?= htmlspecialchars($search) ?>">
+        </div>
+        <div class="col-md-3">
+            <select name="role_filter" class="form-select form-select-sm">
+                <option value="">Semua Jabatan (RT &amp; RW)</option>
+                <option value="rt" <?= ($roleFilter === 'rt') ? 'selected' : '' ?>>Ketua RT saja</option>
+                <option value="rw" <?= ($roleFilter === 'rw') ? 'selected' : '' ?>>Ketua RW saja</option>
+            </select>
+        </div>
+        <div class="col-md-auto d-flex gap-2">
+            <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+            <?php if (!empty($search) || !empty($roleFilter)): ?>
+                <a href="pejabat_rtrw.php" class="btn btn-outline-secondary btn-sm">Reset</a>
+            <?php endif; ?>
+        </div>
+    </form>
+</div>
+
 <!-- Daftar Akun Pejabat RT / RW -->
 <div class="row g-4">
     <?php if (empty($officers)): ?>
@@ -308,6 +442,18 @@ foreach ($officers as $off) {
 
                             <div class="col-5 fw-semibold">Keamanan Sandi:</div>
                             <div class="col-7 text-success"><i class="fa-solid fa-lock me-1"></i>Terenkripsi Bcrypt</div>
+
+                            <div class="col-5 fw-semibold">Template TTD:</div>
+                            <div class="col-7">
+                                <?php if (!empty($off['ttd_template'])): ?>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <img src="../<?= htmlspecialchars($off['ttd_template']) ?>" alt="TTD <?= htmlspecialchars($off['nama_lengkap']) ?>" style="height: 36px; border: 1px solid #e2e8f0; border-radius: 6px; padding: 2px; background: #fff;">
+                                        <span class="badge bg-success-subtle text-success">Tersedia</span>
+                                    </div>
+                                <?php else: ?>
+                                    <span class="badge bg-secondary-subtle text-secondary">Belum Diunggah</span>
+                                <?php endif; ?>
+                            </div>
                         </div>
                     </div>
 
@@ -317,7 +463,7 @@ foreach ($officers as $off) {
                             <i class="fa-solid fa-pen-to-square me-1"></i>Ubah Data &amp; Sandi
                         </button>
 
-                        <?php if (count($officers) > 2): ?>
+                        <?php if (count($officers) > 1): ?>
                             <form method="POST" action="" onsubmit="return confirm('Hapus akun pejabat ini?');" style="display:inline;">
                                 <input type="hidden" name="action" value="delete_pejabat">
                                 <input type="hidden" name="user_id" value="<?= $off['id'] ?>">
@@ -335,13 +481,13 @@ foreach ($officers as $off) {
 
 <!-- Modal Tambah Akun Pejabat RT / RW Baru -->
 <div class="modal fade" id="modalTambahPejabat" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow">
             <div class="modal-header bg-warning text-dark">
                 <h6 class="modal-title fw-bold"><i class="fa-solid fa-user-plus me-2"></i>Tambah Akun Pejabat RT / RW Baru</h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form method="POST" action="">
+            <form method="POST" action="" enctype="multipart/form-data">
                 <input type="hidden" name="action" value="add_pejabat">
                 <div class="modal-body p-4">
                     <div class="row g-3">
@@ -379,7 +525,7 @@ foreach ($officers as $off) {
                         </div>
                         <div class="col-md-6">
                             <label class="form-label small fw-bold">Kata Sandi Awal</label>
-                            <input type="text" name="password" class="form-control form-control-sm" value="rt123" required>
+                            <input type="text" name="password" id="addPasswordInput" class="form-control form-control-sm" value="rt123" required>
                             <div class="text-muted" style="font-size: 11px;">Default: <code>rt123</code> atau <code>rw123</code> (dapat diubah kapan saja)</div>
                         </div>
 
@@ -391,9 +537,24 @@ foreach ($officers as $off) {
                             <label class="form-label small fw-bold">Email (Opsional)</label>
                             <input type="email" name="email" class="form-control form-control-sm" placeholder="Contoh: rt02.laikang@gmail.com">
                         </div>
+
+                        <div class="col-12">
+                            <div class="p-3 border rounded-3 bg-light">
+                                <label class="form-label small fw-bold mb-1">
+                                    <i class="fa-solid fa-signature me-1 text-warning"></i>Upload Tanda Tangan (TTD) RT / RW sebagai TTD Template
+                                </label>
+                                <div class="d-flex flex-column flex-sm-row align-items-sm-center gap-3">
+                                    <input type="file" name="ttd_file" id="addTtdFile" class="form-control form-control-sm" accept="image/png,image/jpeg,image/jpg" onchange="previewTtdFile(this, 'addTtdPreview')">
+                                    <img id="addTtdPreview" src="" alt="Preview TTD" style="height: 54px; display: none; border: 1px solid #cbd5e1; border-radius: 6px; padding: 3px; background: #fff;">
+                                </div>
+                                <div class="text-muted mt-1" style="font-size: 11px;">
+                                    Format PNG/JPG (maks. 2MB). Gambar tanda tangan ini akan disimpan sebagai <strong>TTD template resmi</strong> dan otomatis tertempel saat pejabat RT/RW menyetujui surat warga.
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
-                <div class="modal-footer bg-light p-3">
+                <div class="modal-footer bg-light p-3 justify-content-between">
                     <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
                     <button type="submit" class="btn btn-warning btn-sm fw-bold text-dark">
                         <i class="fa-solid fa-save me-1"></i>Simpan Akun Pejabat
@@ -406,13 +567,13 @@ foreach ($officers as $off) {
 
 <!-- Modal Edit Pejabat & Password -->
 <div class="modal fade" id="modalEditPejabat" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow">
             <div class="modal-header bg-primary text-white">
                 <h6 class="modal-title fw-bold" id="modalTitle">Perbarui Data Pejabat RT/RW</h6>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
-            <form method="POST" action="">
+            <form method="POST" action="" enctype="multipart/form-data">
                 <input type="hidden" name="action" value="update_pejabat">
                 <input type="hidden" name="user_id" id="modalUserId">
 
@@ -435,6 +596,17 @@ foreach ($officers as $off) {
 
                     <div class="row g-2 mb-3">
                         <div class="col-6">
+                            <label class="form-label small fw-semibold">Nomor RW</label>
+                            <input type="text" name="nomor_rw" id="modalRw" class="form-control form-control-sm" maxlength="10" required placeholder="03">
+                        </div>
+                        <div class="col-6" id="editWrapRt">
+                            <label class="form-label small fw-semibold">Nomor RT</label>
+                            <input type="text" name="nomor_rt" id="modalRt" class="form-control form-control-sm" maxlength="10" placeholder="01">
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
                             <label class="form-label small fw-semibold">Nomor WhatsApp / HP</label>
                             <input type="text" name="no_hp" id="modalNoHp" class="form-control form-control-sm" required placeholder="082155566677">
                         </div>
@@ -442,6 +614,17 @@ foreach ($officers as $off) {
                             <label class="form-label small fw-semibold">Email</label>
                             <input type="email" name="email" id="modalEmail" class="form-control form-control-sm" placeholder="rt01.laikang@gmail.com">
                         </div>
+                    </div>
+
+                    <div class="mb-3 p-3 border rounded-3 bg-light">
+                        <label class="form-label small fw-semibold mb-1">
+                            <i class="fa-solid fa-signature me-1 text-primary"></i>Upload / Perbarui TTD Template RT / RW
+                        </label>
+                        <div class="d-flex align-items-center gap-3">
+                            <img id="editTtdPreview" src="" alt="Preview TTD" style="height: 48px; display: none; border: 1px solid #cbd5e1; border-radius: 6px; padding: 2px; background: #fff;">
+                            <input type="file" name="ttd_file" id="editTtdFile" class="form-control form-control-sm" accept="image/png,image/jpeg,image/jpg" onchange="previewTtdFile(this, 'editTtdPreview')">
+                        </div>
+                        <div class="form-text text-muted" style="font-size: 11px;">Unggah gambar TTD baru (PNG/JPG, maks. 2MB) jika ingin mengganti template TTD pejabat ini.</div>
                     </div>
 
                     <div class="mb-3">
@@ -456,7 +639,7 @@ foreach ($officers as $off) {
                     </div>
                 </div>
 
-                <div class="modal-footer bg-light p-3">
+                <div class="modal-footer bg-light p-3 justify-content-between">
                     <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
                     <button type="submit" class="btn btn-primary btn-sm fw-bold">
                         <i class="fa-solid fa-save me-1"></i>Simpan Perubahan Pejabat
@@ -470,10 +653,29 @@ foreach ($officers as $off) {
 <script>
 function toggleAddWilayah(role) {
     var fieldRt = document.getElementById('fieldNomorRt');
+    var passInput = document.getElementById('addPasswordInput');
     if (role === 'rw') {
         fieldRt.style.display = 'none';
+        if (passInput && passInput.value === 'rt123') passInput.value = 'rw123';
     } else {
         fieldRt.style.display = 'block';
+        if (passInput && passInput.value === 'rw123') passInput.value = 'rt123';
+    }
+}
+
+function previewTtdFile(input, previewId) {
+    var preview = document.getElementById(previewId);
+    if (!preview) return;
+    if (input.files && input.files[0]) {
+        var reader = new FileReader();
+        reader.onload = function(e) {
+            preview.src = e.target.result;
+            preview.style.display = 'inline-block';
+        };
+        reader.readAsDataURL(input.files[0]);
+    } else {
+        preview.src = '';
+        preview.style.display = 'none';
     }
 }
 
@@ -484,6 +686,21 @@ function openEditModal(data) {
     document.getElementById('modalUsername').value = data.username || '';
     document.getElementById('modalNoHp').value = data.no_hp || '';
     document.getElementById('modalEmail').value = data.email || '';
+    document.getElementById('modalRw').value = data.nomor_rw || '03';
+    document.getElementById('modalRt').value = data.nomor_rt || '01';
+    document.getElementById('editWrapRt').style.display = (data.role === 'rw') ? 'none' : 'block';
+    document.getElementById('editTtdFile').value = '';
+
+    var preview = document.getElementById('editTtdPreview');
+    if (preview) {
+        if (data.ttd_template) {
+            preview.src = '../' + data.ttd_template;
+            preview.style.display = 'inline-block';
+        } else {
+            preview.src = '';
+            preview.style.display = 'none';
+        }
+    }
     
     var roleName = data.role === 'rt' ? 'Ketua RT' : 'Ketua RW';
     document.getElementById('modalTitle').innerText = 'Perbarui Data Pejabat ' + roleName;

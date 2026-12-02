@@ -89,7 +89,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 24px;
+            padding: 24px 16px;
+            overflow-y: auto;
+        }
+        @media (max-height: 760px) {
+            body {
+                align-items: flex-start;
+            }
         }
         .login-card {
             background: #ffffff;
@@ -208,12 +214,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <!-- Role Context Notice -->
         <div class="p-3 mb-3 rounded-3" id="roleInfoBox" style="background-color: #EFF6FF; border-left: 4px solid #2563EB;">
-            <div class="d-flex justify-content-between align-items-center mb-1">
-                <span class="info-role-badge bg-primary text-white" id="roleBadge">👑 Akses: Administrator Sistem</span>
-                <small class="text-muted" style="font-size: 11px;">Akses Penuh</small>
+            <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-1">
+                <span class="info-role-badge bg-primary text-white" id="roleBadge">👑 Admin Sistem · Kel. Laikang</span>
+                <small class="text-primary fw-semibold" id="roleWilayah" style="font-size: 11px;">Kec. Biringkanaya, Makassar</small>
             </div>
             <div class="small text-secondary" id="roleDesc" style="font-size: 11.5px;">
-                Kelola pangkalan data Kartu Keluarga (KK), akun pejabat RT/RW, audit sistem, dan manajemen pengguna.
+                Administrator Sistem Kelurahan Laikang, Kecamatan Biringkanaya. Kelola data KK, pejabat RT/RW, pengguna, surat, antrean, dan aduan.
             </div>
         </div>
 
@@ -264,6 +270,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </div>
                     <div>
                         <div class="fw-semibold small text-dark">Administrator Sistem</div>
+                        <div class="text-primary fw-medium" style="font-size: 10.5px;">Kelurahan Laikang · Kecamatan Biringkanaya</div>
                         <div class="text-muted" style="font-size: 11px;">User: <code>admin</code> · Sandi: <code>admin123</code></div>
                     </div>
                 </div>
@@ -298,6 +305,7 @@ function switchRole(role) {
     var tabAdmin = document.getElementById('tabAdmin');
     var tabKelurahan = document.getElementById('tabKelurahan');
     var roleBadge = document.getElementById('roleBadge');
+    var roleWilayah = document.getElementById('roleWilayah');
     var roleDesc = document.getElementById('roleDesc');
     var labelUsername = document.getElementById('labelUsername');
     var inputUsername = document.getElementById('inputUsername');
@@ -310,8 +318,9 @@ function switchRole(role) {
         tabAdmin.classList.add('active');
         tabKelurahan.classList.remove('active');
         roleBadge.className = 'info-role-badge bg-primary text-white';
-        roleBadge.innerHTML = '👑 Akses: Administrator Sistem';
-        roleDesc.innerHTML = 'Kelola pangkalan data Kartu Keluarga (KK), akun pejabat RT/RW, audit sistem, dan manajemen pengguna.';
+        roleBadge.innerHTML = '👑 Admin Sistem · Kel. Laikang';
+        if (roleWilayah) roleWilayah.innerText = 'Kec. Biringkanaya, Makassar';
+        roleDesc.innerHTML = 'Administrator Sistem Kelurahan Laikang, Kecamatan Biringkanaya. Kelola data KK, pejabat RT/RW, pengguna, surat, antrean, dan aduan.';
         labelUsername.innerText = 'Username Admin';
         inputUsername.placeholder = 'admin';
         btnSubmit.innerHTML = '<i class="fa-solid fa-right-to-bracket me-2"></i>Masuk sebagai Admin Sistem';
@@ -319,8 +328,9 @@ function switchRole(role) {
         tabKelurahan.classList.add('active');
         tabAdmin.classList.remove('active');
         roleBadge.className = 'info-role-badge bg-success text-white';
-        roleBadge.innerHTML = '🏛️ Akses: Petugas Kelurahan';
-        roleDesc.innerHTML = 'Persetujuan akhir surat permohonan, penentuan jadwal kunjungan warga, dan antrean loket pelayanan.';
+        roleBadge.innerHTML = '🏛️ Petugas Kelurahan · Kel. Laikang';
+        if (roleWilayah) roleWilayah.innerText = 'Kec. Biringkanaya, Makassar';
+        roleDesc.innerHTML = 'Persetujuan akhir surat permohonan, penentuan jadwal kunjungan warga, antrean loket, dan laporan aduan.';
         labelUsername.innerText = 'Username Petugas Kelurahan';
         inputUsername.placeholder = 'kelurahan';
         btnSubmit.innerHTML = '<i class="fa-solid fa-right-to-bracket me-2"></i>Masuk sebagai Petugas Kelurahan';

@@ -119,201 +119,453 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="8dp"
-                        android:text="Pilih jenis surat yang ingin Anda buat:"
+                        android:layout_marginBottom="10dp"
+                        android:text="Pilih jenis surat pengantar yang tersedia:"
                         android:textColor="@color/text_secondary"
                         android:textSize="13sp" />
 
-                    <!-- Service Item 1: Surat Keterangan Domisili -->
+                    <!-- Surat Keterangan Berdomisili/KTP Sementara -->
                     <LinearLayout
-                        android:id="@+id/item_domisili"
+                        android:id="@+id/item_surat_1"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="10dp"
+                        android:layout_marginBottom="8dp"
                         android:background="@drawable/bg_role_card"
                         android:clickable="true"
                         android:focusable="true"
-                        android:orientation="vertical"
-                        android:padding="14dp">
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="13dp">
 
-                        <LinearLayout
-                            android:layout_width="match_parent"
+                        <ImageView
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:background="@drawable/bg_role_chip"
+                            android:padding="7dp"
+                            android:src="@drawable/ic_document"
+                            app:tint="@color/brand_primary" />
+
+                        <TextView
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
+                            android:layout_marginHorizontal="10dp"
+                            android:layout_weight="1"
+                            android:text="Surat Keterangan Berdomisili/KTP Sementara"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13.5sp"
+                            android:textStyle="bold" />
 
-                            <ImageView
-                                android:layout_width="32dp"
-                                android:layout_height="32dp"
-                                android:background="@drawable/bg_role_chip"
-                                android:padding="6dp"
-                                android:src="@drawable/ic_document"
-                                app:tint="@color/brand_primary" />
-
-                            <TextView
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="10dp"
-                                android:layout_weight="1"
-                                android:text="Surat Keterangan Domisili"
-                                android:textColor="@color/text_primary"
-                                android:textSize="14sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:background="@drawable/bg_role_chip"
-                                android:paddingHorizontal="6dp"
-                                android:paddingVertical="2dp"
-                                android:text="1-2 hari"
-                                android:textColor="@color/brand_primary"
-                                android:textSize="10sp" />
-                        </LinearLayout>
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="➔"
+                            android:textColor="@color/brand_primary"
+                            android:textSize="14sp" />
                     </LinearLayout>
 
-                    <!-- Service Item 2: Surat Pengantar RT / RW -->
+                    <!-- Surat Pengantar Penerbitan Keterangan Berkelakuan Baik (SKCK) -->
                     <LinearLayout
-                        android:id="@+id/item_pengantar_rtrw"
+                        android:id="@+id/item_surat_4"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="10dp"
+                        android:layout_marginBottom="8dp"
                         android:background="@drawable/bg_role_card"
                         android:clickable="true"
                         android:focusable="true"
-                        android:orientation="vertical"
-                        android:padding="14dp">
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="13dp">
 
-                        <LinearLayout
-                            android:layout_width="match_parent"
+                        <ImageView
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:background="@drawable/bg_role_chip"
+                            android:padding="7dp"
+                            android:src="@drawable/ic_document"
+                            app:tint="@color/brand_primary" />
+
+                        <TextView
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
+                            android:layout_marginHorizontal="10dp"
+                            android:layout_weight="1"
+                            android:text="Surat Pengantar Penerbitan Keterangan Berkelakuan Baik (SKCK)"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13.5sp"
+                            android:textStyle="bold" />
 
-                            <ImageView
-                                android:layout_width="32dp"
-                                android:layout_height="32dp"
-                                android:background="@drawable/bg_role_chip"
-                                android:padding="6dp"
-                                android:src="@drawable/ic_group"
-                                app:tint="@color/brand_primary" />
-
-                            <TextView
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="10dp"
-                                android:layout_weight="1"
-                                android:text="Surat Pengantar RT / RW"
-                                android:textColor="@color/text_primary"
-                                android:textSize="14sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:background="@drawable/bg_role_chip"
-                                android:paddingHorizontal="6dp"
-                                android:paddingVertical="2dp"
-                                android:text="Instan"
-                                android:textColor="@color/brand_primary"
-                                android:textSize="10sp" />
-                        </LinearLayout>
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="➔"
+                            android:textColor="@color/brand_primary"
+                            android:textSize="14sp" />
                     </LinearLayout>
 
-                    <!-- Service Item 3: SKTM -->
+                    <!-- Surat Pengantar Belum Pernah Menikah -->
                     <LinearLayout
-                        android:id="@+id/item_sktm"
+                        android:id="@+id/item_surat_5"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="10dp"
+                        android:layout_marginBottom="8dp"
                         android:background="@drawable/bg_role_card"
                         android:clickable="true"
                         android:focusable="true"
-                        android:orientation="vertical"
-                        android:padding="14dp">
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="13dp">
 
-                        <LinearLayout
-                            android:layout_width="match_parent"
+                        <ImageView
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:background="@drawable/bg_role_chip"
+                            android:padding="7dp"
+                            android:src="@drawable/ic_document"
+                            app:tint="@color/brand_primary" />
+
+                        <TextView
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
+                            android:layout_marginHorizontal="10dp"
+                            android:layout_weight="1"
+                            android:text="Surat Pengantar Belum Pernah Menikah"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13.5sp"
+                            android:textStyle="bold" />
 
-                            <ImageView
-                                android:layout_width="32dp"
-                                android:layout_height="32dp"
-                                android:background="@drawable/bg_role_chip"
-                                android:padding="6dp"
-                                android:src="@drawable/ic_document"
-                                app:tint="@color/brand_primary" />
-
-                            <TextView
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="10dp"
-                                android:layout_weight="1"
-                                android:text="Surat Keterangan Tidak Mampu (SKTM)"
-                                android:textColor="@color/text_primary"
-                                android:textSize="14sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:background="@drawable/bg_role_chip"
-                                android:paddingHorizontal="6dp"
-                                android:paddingVertical="2dp"
-                                android:text="2-3 hari"
-                                android:textColor="@color/brand_primary"
-                                android:textSize="10sp" />
-                        </LinearLayout>
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="➔"
+                            android:textColor="@color/brand_primary"
+                            android:textSize="14sp" />
                     </LinearLayout>
 
-                    <!-- Service Item 4: SKU -->
+                    <!-- Surat Pengantar untuk Menikah -->
                     <LinearLayout
-                        android:id="@+id/item_sku"
+                        android:id="@+id/item_surat_6"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="10dp"
+                        android:layout_marginBottom="8dp"
                         android:background="@drawable/bg_role_card"
                         android:clickable="true"
                         android:focusable="true"
-                        android:orientation="vertical"
-                        android:padding="14dp">
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="13dp">
+
+                        <ImageView
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:background="@drawable/bg_role_chip"
+                            android:padding="7dp"
+                            android:src="@drawable/ic_document"
+                            app:tint="@color/brand_primary" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="10dp"
+                            android:layout_weight="1"
+                            android:text="Surat Pengantar untuk Menikah"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="➔"
+                            android:textColor="@color/brand_primary"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+
+                    <!-- Surat Keterangan Kurang Mampu/Tidak Mampu -->
+                    <LinearLayout
+                        android:id="@+id/item_surat_7"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:background="@drawable/bg_role_card"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="13dp">
+
+                        <ImageView
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:background="@drawable/bg_role_chip"
+                            android:padding="7dp"
+                            android:src="@drawable/ic_document"
+                            app:tint="@color/brand_primary" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="10dp"
+                            android:layout_weight="1"
+                            android:text="Surat Keterangan Kurang Mampu/Tidak Mampu"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="➔"
+                            android:textColor="@color/brand_primary"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+
+                    <!-- Surat Keterangan Belum Berpenghasilan Tetap -->
+                    <LinearLayout
+                        android:id="@+id/item_surat_8"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:background="@drawable/bg_role_card"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="13dp">
+
+                        <ImageView
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:background="@drawable/bg_role_chip"
+                            android:padding="7dp"
+                            android:src="@drawable/ic_document"
+                            app:tint="@color/brand_primary" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="10dp"
+                            android:layout_weight="1"
+                            android:text="Surat Keterangan Belum Berpenghasilan Tetap"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="➔"
+                            android:textColor="@color/brand_primary"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+
+                    <!-- Surat Pengantar untuk Penerbitan Surat Izin Keramaian -->
+                    <LinearLayout
+                        android:id="@+id/item_surat_9"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:background="@drawable/bg_role_card"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="13dp">
+
+                        <ImageView
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:background="@drawable/bg_role_chip"
+                            android:padding="7dp"
+                            android:src="@drawable/ic_document"
+                            app:tint="@color/brand_primary" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="10dp"
+                            android:layout_weight="1"
+                            android:text="Surat Pengantar untuk Penerbitan Surat Izin Keramaian"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="➔"
+                            android:textColor="@color/brand_primary"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+
+                    <!-- Surat Pengantar untuk Penerbitan SPPT-PBB -->
+                    <LinearLayout
+                        android:id="@+id/item_surat_13"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:background="@drawable/bg_role_card"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="13dp">
+
+                        <ImageView
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:background="@drawable/bg_role_chip"
+                            android:padding="7dp"
+                            android:src="@drawable/ic_document"
+                            app:tint="@color/brand_primary" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="10dp"
+                            android:layout_weight="1"
+                            android:text="Surat Pengantar untuk Penerbitan SPPT-PBB"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="➔"
+                            android:textColor="@color/brand_primary"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+
+                    <!-- Surat Keterangan Ahli Waris -->
+                    <LinearLayout
+                        android:id="@+id/item_surat_16"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:background="@drawable/bg_role_card"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="13dp">
+
+                        <ImageView
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:background="@drawable/bg_role_chip"
+                            android:padding="7dp"
+                            android:src="@drawable/ic_document"
+                            app:tint="@color/brand_primary" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="10dp"
+                            android:layout_weight="1"
+                            android:text="Surat Keterangan Ahli Waris"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="➔"
+                            android:textColor="@color/brand_primary"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+
+                    <!-- Surat Keterangan Kepemilikan Tanah/rumah -->
+                    <LinearLayout
+                        android:id="@+id/item_surat_17"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:background="@drawable/bg_role_card"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="13dp">
+
+                        <ImageView
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:background="@drawable/bg_role_chip"
+                            android:padding="7dp"
+                            android:src="@drawable/ic_document"
+                            app:tint="@color/brand_primary" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="10dp"
+                            android:layout_weight="1"
+                            android:text="Surat Keterangan Kepemilikan Tanah/rumah"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="➔"
+                            android:textColor="@color/brand_primary"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+
+                    <!-- Tambahkan sendiri -->
+                    <LinearLayout
+                        android:id="@+id/item_surat_18"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:background="@drawable/bg_role_chip"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="13dp">
+
+                        <TextView
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:background="@drawable/bg_primary_button"
+                            android:gravity="center"
+                            android:text="+"
+                            android:textColor="@color/white"
+                            android:textSize="17sp"
+                            android:textStyle="bold" />
 
                         <LinearLayout
-                            android:layout_width="match_parent"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-
-                            <ImageView
-                                android:layout_width="32dp"
-                                android:layout_height="32dp"
-                                android:background="@drawable/bg_role_chip"
-                                android:padding="6dp"
-                                android:src="@drawable/ic_account_balance"
-                                app:tint="@color/brand_primary" />
+                            android:layout_marginHorizontal="10dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
 
                             <TextView
-                                android:layout_width="0dp"
+                                android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginStart="10dp"
-                                android:layout_weight="1"
-                                android:text="Surat Keterangan Usaha (SKU)"
-                                android:textColor="@color/text_primary"
-                                android:textSize="14sp"
+                                android:text="Tambahkan sendiri"
+                                android:textColor="@color/brand_primary"
+                                android:textSize="13.5sp"
                                 android:textStyle="bold" />
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:background="@drawable/bg_role_chip"
-                                android:paddingHorizontal="6dp"
-                                android:paddingVertical="2dp"
-                                android:text="2 hari"
-                                android:textColor="@color/brand_primary"
-                                android:textSize="10sp" />
+                                android:text="Ketik nama surat lain sesuai kebutuhan Anda"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="11sp" />
                         </LinearLayout>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="➔"
+                            android:textColor="@color/brand_primary"
+                            android:textSize="14sp" />
                     </LinearLayout>
 
                 </LinearLayout>

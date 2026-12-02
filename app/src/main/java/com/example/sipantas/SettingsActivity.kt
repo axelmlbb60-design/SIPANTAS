@@ -1,5 +1,6 @@
 package com.example.sipantas
 
+import com.example.sipantas.ui.KeyboardInsetsHelper
 import android.app.ProgressDialog
 import android.os.Bundle
 import android.widget.ImageView
@@ -33,11 +34,7 @@ class SettingsActivity : AppCompatActivity() {
 
         sessionManager = SessionManager(this)
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.settings_root)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
-        }
+        KeyboardInsetsHelper.apply(findViewById(R.id.settings_root))
 
         findViewById<ImageView>(R.id.btn_back).setOnClickListener {
             finish()
@@ -69,11 +66,14 @@ class SettingsActivity : AppCompatActivity() {
                 var success = false
                 var message = ""
                 try {
-                    val pingUrl = if (urlStr.endsWith("/")) "${urlStr}login.php" else "$urlStr/login.php"
+                    val pingUrl = if (urlStr.endsWith("/")) "${urlStr}ping.php" else "$urlStr/ping.php"
                     val connection = URL(pingUrl).openConnection() as HttpURLConnection
-                    connection.connectTimeout = 4000
-                    connection.readTimeout = 4000
-                    connection.requestMethod = "OPTIONS"
+                    connection.setRequestProperty("ngrok-skip-browser-warning", "true")
+                    connection.setRequestProperty("Bypass-Tunnel-Reminder", "true")
+                    connection.setRequestProperty("Accept", "application/json")
+                    connection.connectTimeout = 10000
+                    connection.readTimeout = 10000
+                    connection.requestMethod = "GET"
                     val code = connection.responseCode
                     success = (code in 200..399)
                     message = "Respon HTTP $code"
@@ -99,7 +99,7 @@ class SettingsActivity : AppCompatActivity() {
                 Toast.makeText(this, "URL tidak boleh kosong!", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            sessionManager.setBaseUrl(newUrl)
+            ApiClient.setBaseUrl(this, newUrl)
             Toast.makeText(this, "URL Server REST API berhasil disimpan!", Toast.LENGTH_SHORT).show()
         }
     }

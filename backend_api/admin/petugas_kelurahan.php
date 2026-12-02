@@ -132,12 +132,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Fetch all Petugas Kelurahan
-$stmt = $pdo->query("
-    SELECT * FROM users 
-    WHERE role = 'kelurahan' 
-    ORDER BY id ASC
-");
+// Fetch all Petugas Kelurahan with search
+$search = trim($_GET['search'] ?? '');
+$sqlPetugas = "SELECT * FROM users WHERE role = 'kelurahan'";
+$params = [];
+if (!empty($search)) {
+    $sqlPetugas .= " AND (nama_lengkap LIKE ? OR username LIKE ? OR nip LIKE ? OR nik LIKE ?)";
+    $params = ["%$search%", "%$search%", "%$search%", "%$search%"];
+}
+$sqlPetugas .= " ORDER BY id ASC";
+$stmt = $pdo->prepare($sqlPetugas);
+$stmt->execute($params);
 $petugasList = $stmt->fetchAll();
 ?>
 
@@ -171,6 +176,24 @@ $petugasList = $stmt->fetchAll();
             </button>
         </div>
     </div>
+</div>
+
+<!-- Search Toolbar -->
+<div class="card-custom p-3 mb-4">
+    <form method="GET" action="petugas_kelurahan.php" class="row g-2 align-items-center justify-content-between">
+        <div class="col-md-6">
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-white"><i class="fa-solid fa-search text-muted"></i></span>
+                <input type="text" name="search" class="form-control" placeholder="Cari nama petugas, username, NIP, atau NIK..." value="<?= htmlspecialchars($search) ?>">
+            </div>
+        </div>
+        <div class="col-md-auto d-flex gap-2">
+            <button type="submit" class="btn btn-primary btn-sm">Cari</button>
+            <?php if (!empty($search)): ?>
+                <a href="petugas_kelurahan.php" class="btn btn-outline-secondary btn-sm">Reset</a>
+            <?php endif; ?>
+        </div>
+    </form>
 </div>
 
 <!-- Daftar Petugas Kelurahan Cards -->
@@ -248,7 +271,7 @@ $petugasList = $stmt->fetchAll();
 
 <!-- Modal Tambah Petugas Kelurahan -->
 <div class="modal fade" id="modalTambahPetugas" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow">
             <div class="modal-header bg-primary text-white">
                 <h6 class="modal-title fw-bold"><i class="fa-solid fa-user-plus me-2"></i>Tambah Akun Petugas Kelurahan Baru</h6>
@@ -297,7 +320,7 @@ $petugasList = $stmt->fetchAll();
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer bg-light">
+                <div class="modal-footer bg-light justify-content-between">
                     <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
                     <button type="submit" class="btn btn-primary btn-sm fw-bold">
                         <i class="fa-solid fa-save me-1"></i>Simpan Akun Petugas
@@ -310,7 +333,7 @@ $petugasList = $stmt->fetchAll();
 
 <!-- Modal Edit Petugas & Reset Password -->
 <div class="modal fade" id="modalEditPetugas" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow">
             <div class="modal-header bg-dark text-white">
                 <h6 class="modal-title fw-bold"><i class="fa-solid fa-user-pen me-2"></i>Perbarui Data &amp; Kata Sandi Petugas Kelurahan</h6>
@@ -362,7 +385,7 @@ $petugasList = $stmt->fetchAll();
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer bg-light">
+                <div class="modal-footer bg-light justify-content-between">
                     <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
                     <button type="submit" class="btn btn-dark btn-sm fw-bold">
                         <i class="fa-solid fa-check me-1"></i>Simpan Perubahan

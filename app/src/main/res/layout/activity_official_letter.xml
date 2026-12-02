@@ -36,9 +36,9 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:layout_weight="1"
-            android:text="Surat Pengantar Resmi"
+            android:text="Surat Pengantar Resmi (F4)"
             android:textColor="@color/text_primary"
-            android:textSize="17sp"
+            android:textSize="16sp"
             android:textStyle="bold" />
 
         <com.google.android.material.button.MaterialButton
@@ -46,7 +46,7 @@
             android:layout_width="wrap_content"
             android:layout_height="40dp"
             android:backgroundTint="@color/brand_primary"
-            android:text="Cetak / PDF"
+            android:text="Cetak PDF (F4)"
             android:textColor="@color/white"
             android:textSize="12sp"
             android:textStyle="bold"
@@ -66,7 +66,7 @@
             android:orientation="vertical"
             android:padding="12dp">
 
-            <!-- Lembar Dokumen Fisik / Kertas Resmi -->
+            <!-- Lembar Dokumen Fisik / Kertas Resmi (Times New Roman / Serif, Kop Center, Justify, Aligned TTD) -->
             <LinearLayout
                 android:id="@+id/layout_document_paper"
                 android:layout_width="match_parent"
@@ -74,10 +74,10 @@
                 android:background="@color/white"
                 android:elevation="6dp"
                 android:orientation="vertical"
-                android:paddingHorizontal="18dp"
-                android:paddingVertical="24dp">
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="22dp">
 
-                <!-- KOP SURAT -->
+                <!-- KOP SURAT (3-Kolom Center Seimbang) -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -85,14 +85,15 @@
                     android:orientation="horizontal">
 
                     <ImageView
-                        android:layout_width="54dp"
-                        android:layout_height="54dp"
+                        android:id="@+id/iv_kop_logo"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:src="@drawable/ic_makassar_logo" />
 
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp"
+                        android:layout_marginHorizontal="6dp"
                         android:layout_weight="1"
                         android:gravity="center_horizontal"
                         android:orientation="vertical">
@@ -101,44 +102,60 @@
                             android:id="@+id/tv_kop_ort"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:fontFamily="serif"
+                            android:gravity="center"
                             android:text="ORGANISASI RUKUN TETANGGA (ORT) 01"
                             android:textColor="#000000"
-                            android:textSize="13sp"
+                            android:textSize="12sp"
                             android:textStyle="bold" />
 
                         <TextView
                             android:id="@+id/tv_kop_orw"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:fontFamily="serif"
+                            android:gravity="center"
                             android:text="ORGANISASI RUKUN WARGA (ORW) 03"
                             android:textColor="#000000"
-                            android:textSize="13sp"
+                            android:textSize="12sp"
                             android:textStyle="bold" />
 
                         <TextView
                             android:id="@+id/tv_kop_kel_kec"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:fontFamily="serif"
+                            android:gravity="center"
                             android:text="KELURAHAN LAIKANG KECAMATAN BIRINGKANAYA"
                             android:textColor="#000000"
-                            android:textSize="12sp"
+                            android:textSize="11.5sp"
                             android:textStyle="bold" />
 
                         <TextView
+                            android:id="@+id/tv_kop_kota"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:fontFamily="serif"
+                            android:gravity="center"
                             android:text="KOTA MAKASSAR"
                             android:textColor="#000000"
-                            android:textSize="13sp"
+                            android:textSize="12.5sp"
                             android:textStyle="bold" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Sekretariat : Jl. P.Kemerdekaan KM. 11 Lr. 9 Makassar 90245 HP."
-                            android:textColor="#333333"
+                            android:fontFamily="serif"
+                            android:gravity="center"
+                            android:text="Sekretariat : Jl. P. Kemerdekaan KM. 11 Lr. 9 Makassar 90245"
+                            android:textColor="#222222"
                             android:textSize="9sp" />
                     </LinearLayout>
+
+                    <!-- Spacer seimbang agar teks kop tepat center -->
+                    <View
+                        android:layout_width="48dp"
+                        android:layout_height="48dp" />
                 </LinearLayout>
 
                 <!-- Double Underline Garis Kop -->
@@ -156,13 +173,15 @@
 
                 <!-- JUDUL SURAT -->
                 <TextView
+                    android:id="@+id/tv_doc_judul"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
+                    android:layout_marginTop="14dp"
+                    android:fontFamily="serif"
                     android:gravity="center"
                     android:text="SURAT PENGANTAR"
                     android:textColor="#000000"
-                    android:textSize="16sp"
+                    android:textSize="15sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -170,160 +189,195 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
+                    android:fontFamily="serif"
                     android:gravity="center"
-                    android:text="No:        /ORT 01 / ORW 03/    /20...."
+                    android:text="No:        / ORT 01 / ORW 03 / XI / 2026"
                     android:textColor="#000000"
-                    android:textSize="12sp" />
+                    android:textSize="11.5sp" />
 
-                <!-- KALIMAT PEMBUKA -->
+                <!-- KALIMAT PEMBUKA (Rata Kanan Kiri) -->
                 <TextView
+                    android:id="@+id/tv_kalimat_pembuka"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:text="Yang bertanda tangan di bawah ini menerangkan bahwa :"
+                    android:layout_marginTop="12dp"
+                    android:fontFamily="serif"
+                    android:lineSpacingExtra="2dp"
+                    android:text="Yang bertanda tangan di bawah ini, Ketua ORT 01 dan Ketua ORW 03 Kelurahan Laikang Kecamatan Biringkanaya Kota Makassar, menerangkan dengan sebenarnya bahwa :"
                     android:textColor="#000000"
-                    android:textSize="12sp" />
+                    android:textSize="11.5sp" />
 
                 <!-- TABEL BIODATA PEMOHON -->
                 <TableLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="14dp"
-                    android:layout_marginTop="8dp">
+                    android:layout_marginStart="10dp"
+                    android:layout_marginTop="8dp"
+                    android:shrinkColumns="1"
+                    android:stretchColumns="1">
 
-                    <!-- Nama -->
                     <TableRow android:layout_marginBottom="2dp">
                         <TextView
-                            android:layout_width="120dp"
+                            android:layout_width="115dp"
+                            android:fontFamily="serif"
                             android:text="Nama"
                             android:textColor="#000000"
-                            android:textSize="11.5sp" />
+                            android:textSize="11sp" />
                         <TextView
                             android:id="@+id/tv_bio_nama"
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
+                            android:fontFamily="serif"
                             android:text=": Budi Santoso"
                             android:textColor="#000000"
-                            android:textSize="11.5sp" />
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
                     </TableRow>
 
-                    <!-- Tempat/Tgl Lahir -->
                     <TableRow android:layout_marginBottom="2dp">
                         <TextView
-                            android:layout_width="120dp"
-                            android:text="Tempat/tgl lahir"
+                            android:layout_width="115dp"
+                            android:fontFamily="serif"
+                            android:text="Tempat / Tgl Lahir"
                             android:textColor="#000000"
-                            android:textSize="11.5sp" />
+                            android:textSize="11sp" />
                         <TextView
                             android:id="@+id/tv_bio_ttl"
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
+                            android:fontFamily="serif"
                             android:text=": Makassar, 12-05-1995"
                             android:textColor="#000000"
-                            android:textSize="11.5sp" />
+                            android:textSize="11sp" />
                     </TableRow>
 
-                    <!-- NIK -->
                     <TableRow android:layout_marginBottom="2dp">
                         <TextView
-                            android:layout_width="120dp"
+                            android:layout_width="115dp"
+                            android:fontFamily="serif"
                             android:text="NIK"
                             android:textColor="#000000"
-                            android:textSize="11.5sp" />
+                            android:textSize="11sp" />
                         <TextView
                             android:id="@+id/tv_bio_nik"
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
+                            android:fontFamily="serif"
                             android:text=": 7371010101010001"
                             android:textColor="#000000"
-                            android:textSize="11.5sp" />
+                            android:textSize="11sp" />
                     </TableRow>
 
-                    <!-- No KK -->
                     <TableRow android:layout_marginBottom="2dp">
                         <TextView
-                            android:layout_width="120dp"
+                            android:layout_width="115dp"
+                            android:fontFamily="serif"
                             android:text="No. Kartu Keluarga"
                             android:textColor="#000000"
-                            android:textSize="11.5sp" />
+                            android:textSize="11sp" />
                         <TextView
                             android:id="@+id/tv_bio_kk"
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
+                            android:fontFamily="serif"
                             android:text=": 7371012345670001"
                             android:textColor="#000000"
-                            android:textSize="11.5sp" />
+                            android:textSize="11sp" />
                     </TableRow>
 
-                    <!-- Agama -->
                     <TableRow android:layout_marginBottom="2dp">
                         <TextView
-                            android:layout_width="120dp"
+                            android:layout_width="115dp"
+                            android:fontFamily="serif"
                             android:text="Agama"
                             android:textColor="#000000"
-                            android:textSize="11.5sp" />
+                            android:textSize="11sp" />
                         <TextView
                             android:id="@+id/tv_bio_agama"
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
+                            android:fontFamily="serif"
                             android:text=": Islam"
                             android:textColor="#000000"
-                            android:textSize="11.5sp" />
+                            android:textSize="11sp" />
                     </TableRow>
 
-                    <!-- Status Kawin -->
                     <TableRow android:layout_marginBottom="2dp">
                         <TextView
-                            android:layout_width="120dp"
+                            android:layout_width="115dp"
+                            android:fontFamily="serif"
                             android:text="Status Kawin"
                             android:textColor="#000000"
-                            android:textSize="11.5sp" />
+                            android:textSize="11sp" />
                         <TextView
                             android:id="@+id/tv_bio_kawin"
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
+                            android:fontFamily="serif"
                             android:text=": Belum Kawin"
                             android:textColor="#000000"
-                            android:textSize="11.5sp" />
+                            android:textSize="11sp" />
                     </TableRow>
 
-                    <!-- Pekerjaan -->
                     <TableRow android:layout_marginBottom="2dp">
                         <TextView
-                            android:layout_width="120dp"
+                            android:layout_width="115dp"
+                            android:fontFamily="serif"
                             android:text="Pekerjaan"
                             android:textColor="#000000"
-                            android:textSize="11.5sp" />
+                            android:textSize="11sp" />
                         <TextView
                             android:id="@+id/tv_bio_pekerjaan"
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
+                            android:fontFamily="serif"
                             android:text=": Karyawan Swasta"
                             android:textColor="#000000"
-                            android:textSize="11.5sp" />
+                            android:textSize="11sp" />
                     </TableRow>
 
-                    <!-- Alamat -->
                     <TableRow android:layout_marginBottom="2dp">
                         <TextView
-                            android:layout_width="120dp"
+                            android:layout_width="115dp"
+                            android:fontFamily="serif"
                             android:text="Alamat"
                             android:textColor="#000000"
-                            android:textSize="11.5sp" />
+                            android:textSize="11sp" />
                         <TextView
                             android:id="@+id/tv_bio_alamat"
-                            android:layout_width="wrap_content"
-                            android:text=": Jl. Paccerakkang RT 03 / RW 02"
+                            android:layout_width="0dp"
+                            android:fontFamily="serif"
+                            android:text=": Jl. Paccerakkang No. 12"
                             android:textColor="#000000"
-                            android:textSize="11.5sp" />
+                            android:textSize="11sp" />
+                    </TableRow>
+
+                    <TableRow
+                        android:id="@+id/row_bio_tujuan_pindah"
+                        android:layout_marginBottom="2dp"
+                        android:visibility="gone">
+                        <TextView
+                            android:layout_width="115dp"
+                            android:fontFamily="serif"
+                            android:text="Tujuan Pindah"
+                            android:textColor="#000000"
+                            android:textSize="11sp" />
+                        <TextView
+                            android:id="@+id/tv_bio_tujuan_pindah"
+                            android:layout_width="0dp"
+                            android:fontFamily="serif"
+                            android:text=": -"
+                            android:textColor="#000000"
+                            android:textSize="11sp" />
                     </TableRow>
                 </TableLayout>
 
-                <!-- PERNYATAAN WARGA -->
+                <!-- PERNYATAAN WARGA (Rata Kanan Kiri) -->
                 <TextView
                     android:id="@+id/tv_pernyataan_warga"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="10dp"
+                    android:fontFamily="serif"
                     android:lineSpacingExtra="2dp"
-                    android:text="Benar adalah warga ORT 01 ORW 03 Kelurahan Tamalanrea Kecamatan Tamalanrea Kota Makassar dan telah memenuhi persyaratan untuk diberikan :"
+                    android:text="Benar adalah warga ORT 01 ORW 03 Kelurahan Laikang Kecamatan Biringkanaya Kota Makassar dan telah memenuhi persyaratan administrasi kependudukan untuk diberikan pelayanan berupa :"
                     android:textColor="#000000"
-                    android:textSize="12sp" />
+                    android:textSize="11.5sp" />
 
-                <!-- DAFTAR 18 KEPERLUAN / JENIS SURAT DENGAN CENTANG DINAMIS -->
+                <!-- DAFTAR KEPERLUAN / JENIS SURAT DENGAN CENTANG DINAMIS -->
                 <LinearLayout
                     android:id="@+id/container_checklist"
                     android:layout_width="match_parent"
@@ -336,152 +390,120 @@
                         android:id="@+id/item_check_1"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="   1.  [  ] Surat Keterangan Berdomisili/KTP Sementara"
+                        android:fontFamily="serif"
+                        android:text="[  ] Surat Keterangan Berdomisili/KTP Sementara"
                         android:textColor="#000000"
-                        android:textSize="11sp" />
+                        android:textSize="10.5sp" />
 
                     <TextView
                         android:id="@+id/item_check_2"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="   2.  [  ] Kartu Tanda Penduduk (KTP)"
+                        android:fontFamily="serif"
+                        android:text="[  ] Surat Pengantar Penerbitan Keterangan Berkelakuan Baik (SKCK)"
                         android:textColor="#000000"
-                        android:textSize="11sp" />
+                        android:textSize="10.5sp" />
 
                     <TextView
                         android:id="@+id/item_check_3"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="   3.  [  ] Kartu Keluarga (KK)"
+                        android:fontFamily="serif"
+                        android:text="[  ] Surat Pengantar Belum Pernah Menikah"
                         android:textColor="#000000"
-                        android:textSize="11sp" />
+                        android:textSize="10.5sp" />
 
                     <TextView
                         android:id="@+id/item_check_4"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="   4.  [  ] Surat Pengantar Penerbitan Keterangan Berkelakuan Baik (SKCK)"
+                        android:fontFamily="serif"
+                        android:text="[  ] Surat Pengantar untuk Menikah"
                         android:textColor="#000000"
-                        android:textSize="11sp" />
+                        android:textSize="10.5sp" />
 
                     <TextView
                         android:id="@+id/item_check_5"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="   5.  [  ] Surat Pengantar Belum Pernah Menikah"
+                        android:fontFamily="serif"
+                        android:text="[  ] Surat Keterangan Kurang Mampu/Tidak Mampu"
                         android:textColor="#000000"
-                        android:textSize="11sp" />
+                        android:textSize="10.5sp" />
 
                     <TextView
                         android:id="@+id/item_check_6"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="   6.  [  ] Surat Pengantar untuk Menikah"
+                        android:fontFamily="serif"
+                        android:text="[  ] Surat Keterangan Belum Berpenghasilan Tetap"
                         android:textColor="#000000"
-                        android:textSize="11sp" />
+                        android:textSize="10.5sp" />
 
                     <TextView
                         android:id="@+id/item_check_7"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="   7.  [  ] Surat Keterangan Kurang Mampu/Tidak Mampu"
+                        android:fontFamily="serif"
+                        android:text="[  ] Surat Pengantar untuk Penerbitan Surat Izin Keramaian"
                         android:textColor="#000000"
-                        android:textSize="11sp" />
+                        android:textSize="10.5sp" />
 
                     <TextView
                         android:id="@+id/item_check_8"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="   8.  [  ] Surat Keterangan Belum Berpenghasilan Tetap"
+                        android:fontFamily="serif"
+                        android:text="[  ] Surat Pengantar untuk Penerbitan SPPT-PBB"
                         android:textColor="#000000"
-                        android:textSize="11sp" />
+                        android:textSize="10.5sp" />
 
                     <TextView
                         android:id="@+id/item_check_9"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="   9.  [  ] Surat Pengantar untuk Penerbitan Surat Izin Keramaian"
+                        android:fontFamily="serif"
+                        android:text="[  ] Surat Keterangan Ahli Waris"
                         android:textColor="#000000"
-                        android:textSize="11sp" />
+                        android:textSize="10.5sp" />
 
                     <TextView
                         android:id="@+id/item_check_10"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text=" 10.  [  ] Surat Pengantar untuk Izin Mendirikan Bangunan (IMB)"
+                        android:fontFamily="serif"
+                        android:text="[  ] Surat Keterangan Kepemilikan Tanah/rumah"
                         android:textColor="#000000"
-                        android:textSize="11sp" />
+                        android:textSize="10.5sp" />
 
                     <TextView
                         android:id="@+id/item_check_11"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text=" 11.  [  ] Surat Pengantar untuk Penerbitan Surat Izin Tempat Usaha (SITU)"
+                        android:fontFamily="serif"
+                        android:text="[  ] .........................................................................................."
                         android:textColor="#000000"
-                        android:textSize="11sp" />
-
-                    <TextView
-                        android:id="@+id/item_check_12"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text=" 12.  [  ] Surat Pengantar untuk Penerbitan Akte Kelahiran"
-                        android:textColor="#000000"
-                        android:textSize="11sp" />
-
-                    <TextView
-                        android:id="@+id/item_check_13"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text=" 13.  [  ] Surat Pengantar untuk Penerbitan SPPT-PBB"
-                        android:textColor="#000000"
-                        android:textSize="11sp" />
-
-                    <TextView
-                        android:id="@+id/item_check_14"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text=" 14.  [  ] Surat Keterangan Kematian (Meninggal pada tanggal ......, bulan ...... tahun......)"
-                        android:textColor="#000000"
-                        android:textSize="11sp" />
-
-                    <TextView
-                        android:id="@+id/item_check_15"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text=" 15.  [  ] Surat Keterangan Pindah Alamat"
-                        android:textColor="#000000"
-                        android:textSize="11sp" />
-
-                    <TextView
-                        android:id="@+id/item_check_16"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text=" 16.  [  ] Surat Keterangan Ahli Waris"
-                        android:textColor="#000000"
-                        android:textSize="11sp" />
-
-                    <TextView
-                        android:id="@+id/item_check_17"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text=" 17.  [  ] Surat Keterangan Kepemilikan Tanah/rumah"
-                        android:textColor="#000000"
-                        android:textSize="11sp" />
-
-                    <TextView
-                        android:id="@+id/item_check_18"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text=" 18.  [  ] .........................................................................................."
-                        android:textColor="#000000"
-                        android:textSize="11sp" />
+                        android:textSize="10.5sp" />
                 </LinearLayout>
 
-                <!-- SECTION TANDA TANGAN (RW & RT) -->
+                <!-- PENUTUP (Rata Kanan Kiri) -->
+                <TextView
+                    android:id="@+id/tv_penutup_warga"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:fontFamily="serif"
+                    android:lineSpacingExtra="2dp"
+                    android:text="Demikian surat pengantar ini dibuat dengan penuh tanggung jawab untuk dipergunakan sebagaimana mestinya sesuai ketentuan peraturan yang berlaku."
+                    android:textColor="#000000"
+                    android:textSize="11.5sp" />
+
+                <!-- SECTION TANDA TANGAN (RW & RT SELARAS KIRI-KANAN) -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="20dp"
+                    android:layout_marginTop="18dp"
+                    android:baselineAligned="false"
                     android:orientation="horizontal">
 
                     <!-- KOLOM KIRI: KETUA RW -->
@@ -490,31 +512,35 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:gravity="center_horizontal"
-                        android:orientation="vertical">
+                        android:orientation="vertical"
+                        android:paddingHorizontal="4dp">
 
                         <TextView
                             android:id="@+id/tv_ttd_reg_rw"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Reg No :        /RW 03/    /20...."
+                            android:fontFamily="serif"
+                            android:gravity="center"
+                            android:text="Reg No :   /RW 03/XI/2026"
                             android:textColor="#000000"
-                            android:textSize="11sp" />
+                            android:textSize="10sp" />
 
                         <TextView
                             android:id="@+id/tv_ttd_title_rw"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="Ketua ORW 03,"
+                            android:fontFamily="serif"
+                            android:gravity="center"
+                            android:text="KETUA RW 03"
                             android:textColor="#000000"
-                            android:textSize="11.5sp"
+                            android:textSize="11sp"
                             android:textStyle="bold" />
 
-                        <!-- TTD Bitmap RW -->
                         <ImageView
                             android:id="@+id/iv_ttd_rw"
-                            android:layout_width="120dp"
-                            android:layout_height="55dp"
+                            android:layout_width="110dp"
+                            android:layout_height="56dp"
                             android:layout_marginVertical="4dp"
                             android:scaleType="fitCenter" />
 
@@ -522,9 +548,11 @@
                             android:id="@+id/tv_ttd_nama_rw"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:fontFamily="serif"
+                            android:gravity="center"
                             android:text="IR. MUH TAMRIN"
                             android:textColor="#000000"
-                            android:textSize="11.5sp"
+                            android:textSize="11sp"
                             android:textStyle="bold" />
                     </LinearLayout>
 
@@ -534,31 +562,35 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:gravity="center_horizontal"
-                        android:orientation="vertical">
+                        android:orientation="vertical"
+                        android:paddingHorizontal="4dp">
 
                         <TextView
                             android:id="@+id/tv_ttd_tanggal_rt"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Makassar, 24 November 2026"
+                            android:fontFamily="serif"
+                            android:gravity="center"
+                            android:text="Makassar, 26 November 2026"
                             android:textColor="#000000"
-                            android:textSize="11sp" />
+                            android:textSize="10sp" />
 
                         <TextView
                             android:id="@+id/tv_ttd_title_rt"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="Ketua ORT 01,"
+                            android:fontFamily="serif"
+                            android:gravity="center"
+                            android:text="KETUA RT 01"
                             android:textColor="#000000"
-                            android:textSize="11.5sp"
+                            android:textSize="11sp"
                             android:textStyle="bold" />
 
-                        <!-- TTD Bitmap RT -->
                         <ImageView
                             android:id="@+id/iv_ttd_rt"
-                            android:layout_width="120dp"
-                            android:layout_height="55dp"
+                            android:layout_width="110dp"
+                            android:layout_height="56dp"
                             android:layout_marginVertical="4dp"
                             android:scaleType="fitCenter" />
 
@@ -566,9 +598,11 @@
                             android:id="@+id/tv_ttd_nama_rt"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:fontFamily="serif"
+                            android:gravity="center"
                             android:text="DAHLIA"
                             android:textColor="#000000"
-                            android:textSize="11.5sp"
+                            android:textSize="11sp"
                             android:textStyle="bold" />
                     </LinearLayout>
                 </LinearLayout>
@@ -588,6 +622,8 @@
                         android:id="@+id/tv_pengesahan_title"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:fontFamily="serif"
+                        android:gravity="center"
                         android:text="PENGESAHAN ELEKTRONIK KELURAHAN"
                         android:textColor="@color/brand_primary"
                         android:textSize="11sp"
@@ -595,8 +631,8 @@
 
                     <ImageView
                         android:id="@+id/iv_qr_pengesahan"
-                        android:layout_width="100dp"
-                        android:layout_height="100dp"
+                        android:layout_width="96dp"
+                        android:layout_height="96dp"
                         android:layout_marginTop="6dp"
                         android:background="@color/white"
                         android:padding="4dp" />
@@ -606,7 +642,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="SIPANTAS-20261124-00010-A9799578"
+                        android:fontFamily="serif"
+                        android:text="SIPANTAS-2026-VERIFIKASI-RESMI"
                         android:textColor="#000000"
                         android:textSize="10.5sp"
                         android:textStyle="bold" />
@@ -616,6 +653,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
+                        android:fontFamily="serif"
                         android:text="Lurah: Drs. H. Mulyadi"
                         android:textColor="#444444"
                         android:textSize="10sp" />
@@ -625,40 +663,44 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="18dp"
+                    android:layout_marginTop="16dp"
                     android:orientation="vertical">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:fontFamily="serif"
                         android:text="Keterangan :"
                         android:textColor="#000000"
-                        android:textSize="11sp"
+                        android:textSize="10.5sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
+                        android:fontFamily="serif"
                         android:text="# PBB, Lunas / Belum Lunas"
                         android:textColor="#000000"
-                        android:textSize="10.5sp" />
+                        android:textSize="10sp" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
+                        android:fontFamily="serif"
                         android:text="# Retribusi Sampah, Lunas / Belum Lunas"
                         android:textColor="#000000"
-                        android:textSize="10.5sp" />
+                        android:textSize="10sp" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
+                        android:fontFamily="serif"
                         android:text="# KK / KTP Terlampir"
                         android:textColor="#000000"
-                        android:textSize="10.5sp" />
+                        android:textSize="10sp" />
                 </LinearLayout>
 
             </LinearLayout>

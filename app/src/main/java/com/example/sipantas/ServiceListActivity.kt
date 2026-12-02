@@ -1,5 +1,6 @@
 package com.example.sipantas
 
+import com.example.sipantas.ui.KeyboardInsetsHelper
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -55,11 +56,7 @@ class ServiceListActivity : AppCompatActivity() {
 
         sessionManager = SessionManager(this)
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.service_root)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, 0)
-            insets
-        }
+        KeyboardInsetsHelper.apply(findViewById(R.id.service_root), includeBottomSystemBar = false)
 
         initViews()
         setupBottomNav()
@@ -71,6 +68,7 @@ class ServiceListActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         BottomNavHelper.setupBottomNav(this, BottomNavHelper.TAB_PENGAJUAN)
+        com.example.sipantas.notification.UserNotificationSync.sync(this)
         loadSubmissions()
     }
 
@@ -248,24 +246,33 @@ class ServiceListActivity : AppCompatActivity() {
     }
 
     private fun setupServiceCatalog() {
+        val letterMap = mapOf(
+            R.id.item_surat_1 to "Surat Keterangan Berdomisili/KTP Sementara",
+            R.id.item_surat_4 to "Surat Pengantar Penerbitan Keterangan Berkelakuan Baik (SKCK)",
+            R.id.item_surat_5 to "Surat Pengantar Belum Pernah Menikah",
+            R.id.item_surat_6 to "Surat Pengantar untuk Menikah",
+            R.id.item_surat_7 to "Surat Keterangan Kurang Mampu/Tidak Mampu",
+            R.id.item_surat_8 to "Surat Keterangan Belum Berpenghasilan Tetap",
+            R.id.item_surat_9 to "Surat Pengantar untuk Penerbitan Surat Izin Keramaian",
+            R.id.item_surat_13 to "Surat Pengantar untuk Penerbitan SPPT-PBB",
+            R.id.item_surat_16 to "Surat Keterangan Ahli Waris",
+            R.id.item_surat_17 to "Surat Keterangan Kepemilikan Tanah/rumah",
+            R.id.item_surat_18 to "Tambahkan sendiri"
+        )
+
         val onSelectService = View.OnClickListener { v ->
-            val serviceTitle = when (v.id) {
-                R.id.item_domisili -> "Surat Keterangan Domisili"
-                R.id.item_pengantar_rtrw -> "Surat Pengantar RT / RW"
-                R.id.item_sktm -> "Surat Keterangan Tidak Mampu"
-                R.id.item_sku -> "Surat Keterangan Usaha"
-                else -> "Surat Keterangan Domisili"
-            }
+            val isCustom = (v.id == R.id.item_surat_18)
+            val serviceTitle = letterMap[v.id] ?: "Surat Keterangan Berdomisili/KTP Sementara"
             val intent = Intent(this, ApplyLetterActivity::class.java).apply {
-                putExtra("EXTRA_LETTER_TYPE", serviceTitle)
+                putExtra("EXTRA_LETTER_TYPE", if (isCustom) "" else serviceTitle)
+                putExtra("EXTRA_IS_CUSTOM", isCustom)
             }
             startActivity(intent)
         }
 
-        findViewById<View>(R.id.item_domisili)?.setOnClickListener(onSelectService)
-        findViewById<View>(R.id.item_pengantar_rtrw)?.setOnClickListener(onSelectService)
-        findViewById<View>(R.id.item_sktm)?.setOnClickListener(onSelectService)
-        findViewById<View>(R.id.item_sku)?.setOnClickListener(onSelectService)
+        letterMap.keys.forEach { viewId ->
+            findViewById<View>(viewId)?.setOnClickListener(onSelectService)
+        }
     }
 
     private fun loadSubmissions() {

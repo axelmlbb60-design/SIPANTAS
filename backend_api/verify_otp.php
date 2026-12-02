@@ -37,12 +37,12 @@ try {
         $stmtUpdate = $pdo->prepare("UPDATE otp_verifikasi SET status = 'verified' WHERE id = ?");
         $stmtUpdate->execute([$row['id']]);
 
-        responseJson(true, "Nomor ponsel berhasil diverifikasi via SMS!", [
+        responseJson(true, "Nomor WhatsApp berhasil diverifikasi!", [
             'verified' => true,
             'no_hp' => $no_hp
         ]);
     } else {
-        responseJson(false, "Kode verifikasi salah atau sudah kadaluarsa! Silakan minta kode SMS baru.", [
+        responseJson(false, "Kode verifikasi salah atau sudah kadaluarsa! Silakan minta kode WhatsApp baru.", [
             'verified' => false
         ], 200);
     }

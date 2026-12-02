@@ -8,6 +8,9 @@ function sendFirebaseNotification($fcmToken, $title, $body, $data = []) {
 
     // FCM Server Key (Dapat diganti dengan Firebase Cloud Messaging Server Key project Anda)
     $serverKey = 'YOUR_FIREBASE_SERVER_KEY';
+    if (empty($serverKey) || $serverKey === 'YOUR_FIREBASE_SERVER_KEY') {
+        return false;
+    }
 
     $url = 'https://fcm.googleapis.com/fcm/send';
 
@@ -18,7 +21,7 @@ function sendFirebaseNotification($fcmToken, $title, $body, $data = []) {
             'body' => $body,
             'sound' => 'default',
             'badge' => '1',
-            'channel_id' => 'sipantas_notif_channel'
+            'channel_id' => 'sipantas_notif_alert_v2'
         ],
         'data' => array_merge([
             'click_action' => 'FLUTTER_NOTIFICATION_CLICK',

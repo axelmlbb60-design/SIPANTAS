@@ -11,15 +11,19 @@ $selesaiSurat = $pdo->query("SELECT COUNT(*) FROM pengajuan_surat WHERE status =
 $totalAntreanHariIni = $pdo->query("SELECT COUNT(*) FROM antrean_layanan WHERE tanggal = CURDATE()")->fetchColumn();
 $antreanDipanggil = $pdo->query("SELECT COUNT(*) FROM antrean_layanan WHERE tanggal = CURDATE() AND status = 'dipanggil'")->fetchColumn();
 $totalLaporan = $pdo->query("SELECT COUNT(*) FROM laporan_warga")->fetchColumn();
+$totalWargaKK = $pdo->query("SELECT COUNT(*) FROM data_warga_kk")->fetchColumn();
 
-// Fetch Latest Letters waiting for Kelurahan
+// Fetch Latest Letters
 $stmtRecent = $pdo->query("
-    SELECT p.*, u.nama_lengkap, u.nik, rt.nomor_rt, rw.nomor_rw
+    SELECT p.*, u.nama_lengkap, u.nik, rt.nomor_rt, rw.nomor_rw,
+           COALESCE(NULLIF(k.nama, ''), 'Biringkanaya') AS nama_kecamatan,
+           COALESCE(NULLIF(l.nama, ''), 'Laikang') AS nama_kelurahan
     FROM pengajuan_surat p
     LEFT JOIN users u ON p.user_id = u.id
     LEFT JOIN wilayah_rt rt ON u.rt_id = rt.id
     LEFT JOIN wilayah_rw rw ON u.rw_id = rw.id
-    WHERE p.status IN ('menunggu_kelurahan', 'disetujui_rw', 'menunggu_kecamatan', 'menunggu_rt', 'menunggu_rw')
+    LEFT JOIN wilayah_kecamatan k ON u.kecamatan_id = k.id
+    LEFT JOIN wilayah_kelurahan l ON u.kelurahan_id = l.id
     ORDER BY p.id DESC
     LIMIT 6
 ");
@@ -45,11 +49,39 @@ foreach ($activeCalls as $call) {
 }
 ?>
 
+<!-- Admin / Petugas Wilayah Identity Banner -->
+<div class="card-custom p-3 p-md-4 mb-4 border-0 shadow-sm text-white" style="background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%);">
+    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+        <div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <span class="badge bg-white text-primary fw-bold">
+                    <?= ($adminRole === 'admin') ? 'ADMINISTRATOR SISTEM' : 'PETUGAS KELURAHAN' ?>
+                </span>
+                <span class="badge bg-info text-dark fw-semibold">
+                    <i class="fa-solid fa-location-dot me-1"></i><?= htmlspecialchars($adminKelurahan) ?> · <?= htmlspecialchars($adminKecamatan) ?>
+                </span>
+            </div>
+            <h5 class="fw-bold mb-1">Selamat Datang, <?= htmlspecialchars($adminNama) ?></h5>
+            <p class="mb-0 small text-white-50">
+                Wilayah Tugas Resmi: <?= htmlspecialchars($adminKelurahan) ?>, <?= htmlspecialchars($adminKecamatan) ?>, <?= htmlspecialchars($adminKota) ?> · Database Kependudukan Terdaftar: <strong class="text-white"><?= $totalWargaKK ?> Jiwa</strong>
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="surat.php" class="btn btn-light btn-sm fw-bold text-primary">
+                <i class="fa-solid fa-plus me-1"></i>Kelola Surat
+            </a>
+            <a href="warga_kk.php" class="btn btn-outline-light btn-sm fw-semibold">
+                <i class="fa-solid fa-address-card me-1"></i>Data Warga (KK)
+            </a>
+        </div>
+    </div>
+</div>
+
 <!-- Statistics Overview Row -->
 <div class="row g-3 mb-4">
     <!-- Card 1: Menunggu Kelurahan (High Priority) -->
     <div class="col-12 col-sm-6 col-xl-3">
-        <div class="card-custom p-3 border-start border-4 border-warning">
+        <div class="card-custom p-3 border-start border-4 border-warning h-100">
             <div class="d-flex align-items-center justify-content-between">
                 <div>
                     <div class="text-muted small fw-semibold text-uppercase">Menunggu Pengesahan</div>
@@ -65,7 +97,7 @@ foreach ($activeCalls as $call) {
 
     <!-- Card 2: Total Surat Masuk -->
     <div class="col-12 col-sm-6 col-xl-3">
-        <div class="card-custom p-3 border-start border-4 border-primary">
+        <div class="card-custom p-3 border-start border-4 border-primary h-100">
             <div class="d-flex align-items-center justify-content-between">
                 <div>
                     <div class="text-muted small fw-semibold text-uppercase">Total Pengajuan Surat</div>
@@ -81,7 +113,7 @@ foreach ($activeCalls as $call) {
 
     <!-- Card 3: Antrean Hari Ini -->
     <div class="col-12 col-sm-6 col-xl-3">
-        <div class="card-custom p-3 border-start border-4 border-info">
+        <div class="card-custom p-3 border-start border-4 border-info h-100">
             <div class="d-flex align-items-center justify-content-between">
                 <div>
                     <div class="text-muted small fw-semibold text-uppercase">Antrean Hari Ini</div>
@@ -97,7 +129,7 @@ foreach ($activeCalls as $call) {
 
     <!-- Card 4: Pengaduan Warga -->
     <div class="col-12 col-sm-6 col-xl-3">
-        <div class="card-custom p-3 border-start border-4 border-success">
+        <div class="card-custom p-3 border-start border-4 border-success h-100">
             <div class="d-flex align-items-center justify-content-between">
                 <div>
                     <div class="text-muted small fw-semibold text-uppercase">Laporan Warga</div>
@@ -116,10 +148,10 @@ foreach ($activeCalls as $call) {
 <div class="row g-4 mb-4">
     <!-- Loket Monitor Live Cards -->
     <div class="col-12 col-lg-8">
-        <div class="card-custom p-4">
-            <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="card-custom p-4 h-100">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                 <div>
-                    <h6 class="fw-bold mb-1"><i class="fa-solid fa-desktop text-primary me-2"></i>Status Loket Pelayanan Kelurahan Laikang</h6>
+                    <h6 class="fw-bold mb-1"><i class="fa-solid fa-desktop text-primary me-2"></i>Status Loket Pelayanan <?= htmlspecialchars($adminKelurahan) ?></h6>
                     <small class="text-muted">Panggilan antrean aktif di ruang pelayanan kantor kelurahan</small>
                 </div>
                 <a href="antrean.php" class="btn btn-sm btn-outline-primary fw-semibold">
@@ -175,16 +207,16 @@ foreach ($activeCalls as $call) {
                 <a href="surat.php?filter=menunggu_kelurahan" class="btn btn-light text-start p-3 border d-flex align-items-center">
                     <i class="fa-solid fa-file-signature text-warning fa-lg me-3"></i>
                     <div>
-                        <div class="fw-semibold small text-dark">Sahkan Surat Masuk</div>
-                        <div class="text-muted" style="font-size: 11px;">Periksa berkas &amp; terbitkan QR Code</div>
+                        <div class="fw-semibold small text-dark">Sahkan &amp; Kelola Surat Masuk</div>
+                        <div class="text-muted" style="font-size: 11px;">Tambah, edit, verifikasi &amp; terbitkan QR</div>
                     </div>
                 </a>
 
                 <a href="antrean.php" class="btn btn-light text-start p-3 border d-flex align-items-center">
                     <i class="fa-solid fa-bullhorn text-primary fa-lg me-3"></i>
                     <div>
-                        <div class="fw-semibold small text-dark">Panggil Antrean Berikutnya</div>
-                        <div class="text-muted" style="font-size: 11px;">Panggil warga ke loket aktif</div>
+                        <div class="fw-semibold small text-dark">Panggil &amp; Kelola Antrean</div>
+                        <div class="text-muted" style="font-size: 11px;">Panggil, ubah sesi, atau tambah antrean</div>
                     </div>
                 </a>
 
@@ -192,7 +224,7 @@ foreach ($activeCalls as $call) {
                     <i class="fa-solid fa-comments text-success fa-lg me-3"></i>
                     <div>
                         <div class="fw-semibold small text-dark">Tanggapi Laporan Warga</div>
-                        <div class="text-muted" style="font-size: 11px;">Update status aduan lingkungan</div>
+                        <div class="text-muted" style="font-size: 11px;">Catat, ubah &amp; update status aduan</div>
                     </div>
                 </a>
             </div>
@@ -202,13 +234,13 @@ foreach ($activeCalls as $call) {
 
 <!-- Recent Incoming Letters Table -->
 <div class="card-custom p-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
             <h6 class="fw-bold mb-1"><i class="fa-solid fa-inbox text-primary me-2"></i>Pengajuan Surat Terbaru</h6>
-            <small class="text-muted">Daftar permohonan surat masuk dari warga yang memerlukan perhatian</small>
+            <small class="text-muted">Daftar permohonan surat masuk terbaru di <?= htmlspecialchars($adminKelurahan) ?></small>
         </div>
         <a href="surat.php" class="btn btn-sm btn-primary fw-semibold">
-            Lihat Semua Surat <i class="fa-solid fa-arrow-right ms-1"></i>
+            Kelola Semua Surat <i class="fa-solid fa-arrow-right ms-1"></i>
         </a>
     </div>
 
@@ -220,14 +252,16 @@ foreach ($activeCalls as $call) {
                     <th>Nama Pemohon</th>
                     <th>Jenis Surat</th>
                     <th>Wilayah RT/RW</th>
+                    <th>Kelurahan</th>
+                    <th>Kecamatan</th>
                     <th>Status Saat Ini</th>
-                    <th>Aksi</th>
+                    <th class="text-center">Aksi</th>
                 </tr>
             </thead>
             <tbody class="small">
                 <?php if (empty($recentLetters)): ?>
                     <tr>
-                        <td colspan="6" class="text-center py-4 text-muted">Belum ada pengajuan surat yang masuk.</td>
+                        <td colspan="8" class="text-center py-4 text-muted">Belum ada pengajuan surat yang masuk.</td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($recentLetters as $row): ?>
@@ -239,6 +273,8 @@ foreach ($activeCalls as $call) {
                             </td>
                             <td><?= htmlspecialchars($row['jenis_surat']) ?></td>
                             <td>RT <?= htmlspecialchars($row['nomor_rt'] ?? '01') ?> / RW <?= htmlspecialchars($row['nomor_rw'] ?? '03') ?></td>
+                            <td><?= htmlspecialchars($row['nama_kelurahan'] ?? 'Laikang') ?></td>
+                            <td><?= htmlspecialchars($row['nama_kecamatan'] ?? 'Biringkanaya') ?></td>
                             <td>
                                 <?php
                                 $status = $row['status'];
@@ -255,9 +291,9 @@ foreach ($activeCalls as $call) {
                                 }
                                 ?>
                             </td>
-                            <td>
+                            <td class="text-center">
                                 <a href="surat.php?id=<?= $row['id'] ?>" class="btn btn-sm btn-outline-primary">
-                                    <i class="fa-solid fa-eye me-1"></i>Detail &amp; Sahkan
+                                    <i class="fa-solid fa-eye me-1"></i>Kelola
                                 </a>
                             </td>
                         </tr>

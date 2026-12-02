@@ -1,5 +1,6 @@
 package com.example.sipantas
 
+import com.example.sipantas.ui.KeyboardInsetsHelper
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.ProgressDialog
@@ -60,10 +61,10 @@ class RegisterActivity : AppCompatActivity() {
     private lateinit var etRt: TextInputEditText
     private lateinit var tvUploadStatus: TextView
 
-    // Step 3 SMS views
+    // Step 3 WhatsApp OTP views
     private lateinit var etOtp: TextInputEditText
-    private lateinit var btnOpenSms: MaterialButton
-    private lateinit var tvSmsStatus: TextView
+    private lateinit var btnOpenWa: MaterialButton
+    private lateinit var tvWaStatus: TextView
     private lateinit var tvResendOtp: TextView
 
     // State data
@@ -71,11 +72,11 @@ class RegisterActivity : AppCompatActivity() {
     private var selectedKtpUri: Uri? = null
     private var selectedKtpFile: File? = null
 
-    // Wilayah selections (Default Kelurahan Laikang, RW 03, RT 01)
+    // Wilayah selections (0 = resolved automatically by server from KK/nomor RT-RW)
     private var selectedKecamatanId: Int = 1
     private var selectedKelurahanId: Int = 1
-    private var selectedRwId: Int = 1
-    private var selectedRtId: Int = 1
+    private var selectedRwId: Int = 0
+    private var selectedRtId: Int = 0
 
     private val selectKtpLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
@@ -88,11 +89,7 @@ class RegisterActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_register)
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.register_root)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
-        }
+        KeyboardInsetsHelper.apply(findViewById(R.id.register_root))
 
         step1Container = findViewById(R.id.step_1_container)
         step2Container = findViewById(R.id.step_2_container)
@@ -114,8 +111,8 @@ class RegisterActivity : AppCompatActivity() {
         tvUploadStatus = findViewById(R.id.tv_upload_ktp_status)
 
         etOtp = findViewById(R.id.et_otp)
-        btnOpenSms = findViewById(R.id.btn_open_wa) // ID view tombol di layout
-        tvSmsStatus = findViewById(R.id.tv_wa_status) // ID view status di layout
+        btnOpenWa = findViewById(R.id.btn_open_wa)
+        tvWaStatus = findViewById(R.id.tv_wa_status)
         tvResendOtp = findViewById(R.id.tv_resend_otp)
 
         findViewById<ImageView>(R.id.btn_back).setOnClickListener {
@@ -139,22 +136,21 @@ class RegisterActivity : AppCompatActivity() {
             handleNextStep()
         }
 
-        btnOpenSms.setOnClickListener {
-            val phone = etPhone.text?.toString()?.trim() ?: ""
-            val smsIntent = Intent(Intent.ACTION_VIEW).apply {
-                data = Uri.parse("sms:$phone")
-            }
+        btnOpenWa.setOnClickListener {
+            val waIntent = packageManager.getLaunchIntentForPackage("com.whatsapp")
+                ?: packageManager.getLaunchIntentForPackage("com.whatsapp.w4b")
+                ?: Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/"))
             try {
-                startActivity(smsIntent)
+                startActivity(waIntent)
             } catch (e: Exception) {
-                Toast.makeText(this, "Aplikasi Pesan/SMS tidak tersedia pada perangkat", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Aplikasi WhatsApp tidak tersedia pada perangkat", Toast.LENGTH_SHORT).show()
             }
         }
 
         tvResendOtp.setOnClickListener {
             val phone = etPhone.text?.toString()?.trim() ?: ""
             if (phone.isNotBlank()) {
-                requestOtpViaSms(phone)
+                requestOtpViaWa(phone)
             }
         }
 
@@ -260,9 +256,9 @@ class RegisterActivity : AppCompatActivity() {
                 currentStep = 3
                 updateStepUI()
 
-                // Otomatis kirim kode OTP via Pesan SMS ke nomor ponsel yang diinput di langkah 1
+                // Otomatis kirim kode OTP via WhatsApp (Fonnte) ke nomor ponsel yang diinput di langkah 1
                 val phone = etPhone.text?.toString()?.trim() ?: ""
-                requestOtpViaSms(phone)
+                requestOtpViaWa(phone)
             }
             3 -> {
                 val otp = etOtp.text?.toString()?.trim() ?: ""
@@ -270,7 +266,7 @@ class RegisterActivity : AppCompatActivity() {
 
                 if (otp.length != 6) {
                     etOtp.error = "Masukkan 6 digit kode OTP"
-                    Toast.makeText(this, "Kode verifikasi SMS harus 6 digit angka", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Kode verifikasi WhatsApp harus 6 digit angka", Toast.LENGTH_SHORT).show()
                     return
                 }
 
@@ -351,15 +347,15 @@ class RegisterActivity : AppCompatActivity() {
         })
     }
 
-    private fun requestOtpViaSms(phone: String) {
+    private fun requestOtpViaWa(phone: String) {
         val progressDialog = ProgressDialog(this).apply {
-            setMessage("Mengirim kode verifikasi via Pesan SMS...")
+            setMessage("Mengirim kode verifikasi via WhatsApp...")
             setCancelable(false)
             show()
         }
 
         val apiService = ApiClient.getService(this)
-        apiService.sendOtpSms(phone).enqueue(object : Callback<ApiResponse<Map<String, Any>>> {
+        apiService.sendOtpWa(phone).enqueue(object : Callback<ApiResponse<Map<String, Any>>> {
             override fun onResponse(
                 call: Call<ApiResponse<Map<String, Any>>>,
                 response: Response<ApiResponse<Map<String, Any>>>
@@ -368,45 +364,69 @@ class RegisterActivity : AppCompatActivity() {
                 val body = response.body()
                 if (response.isSuccessful && body != null && body.success && body.data != null) {
                     val data = body.data
+                    val fonnteSent = (data["fonnte_sent"] as? Boolean) ?: false
                     val otp = data["kode_otp"]?.toString() ?: ""
                     val noHp = data["no_hp"]?.toString() ?: phone
-                    val pesanSms = data["pesan_sms"]?.toString() ?: "SIPANTAS: Kode verifikasi Anda adalah $otp"
+                    val pesanWa = data["pesan_wa"]?.toString() ?: "SIPANTAS: Kode verifikasi WhatsApp Anda adalah $otp"
 
-                    tvSmsStatus.text = "Kode verifikasi telah dikirim via SMS ke nomor $noHp"
-                    etOtp.setText(otp) // Membantu mempermudah verifikasi/auto-fill kode SMS yang diterima
-
-                    // Tampilkan notifikasi SMS resmi di perangkat Android
-                    showSmsNotification("SIPANTAS Kelurahan Laikang", pesanSms)
-                    Toast.makeText(this@RegisterActivity, "📩 SMS Masuk: Kode verifikasi $otp", Toast.LENGTH_LONG).show()
+                    if (fonnteSent) {
+                        tvWaStatus.text = "Kode OTP telah dikirim via WhatsApp ke nomor $noHp. Silakan cek pesan WhatsApp Anda."
+                        Toast.makeText(this@RegisterActivity, "Kode OTP dikirim ke WhatsApp $noHp", Toast.LENGTH_LONG).show()
+                    } else {
+                        tvWaStatus.text = "Token Fonnte belum dikonfigurasi (mode uji coba). Kode OTP: $otp"
+                        if (otp.isNotBlank()) {
+                            etOtp.setText(otp)
+                            showWaNotification("SIPANTAS Kelurahan Laikang", pesanWa)
+                            Toast.makeText(this@RegisterActivity, "Mode uji coba WA: Kode OTP $otp", Toast.LENGTH_LONG).show()
+                        }
+                    }
                 } else {
-                    val msg = body?.message ?: "Gagal mengirimkan SMS verifikasi"
-                    Toast.makeText(this@RegisterActivity, msg, Toast.LENGTH_LONG).show()
+                    var msg = body?.message ?: ""
+                    if (msg.isBlank()) {
+                        try {
+                            val errStr = response.errorBody()?.string()
+                            if (!errStr.isNullOrBlank()) {
+                                val json = org.json.JSONObject(errStr)
+                                msg = json.optString("message", "")
+                            }
+                        } catch (_: Exception) {}
+                    }
+                    if (msg.isBlank()) {
+                        msg = "Gagal mengirimkan kode OTP WhatsApp (HTTP ${response.code()})"
+                    }
+                    val displayMsg = if (msg.contains("disconnected", ignoreCase = true)) {
+                        "Perangkat WhatsApp pada akun Fonnte.com saat ini berstatus terputus (disconnected device).\n\nSilakan login ke fonnte.com -> menu Device -> Connect / Scan QR WhatsApp Anda, lalu tekan 'Kirim ulang kode via WhatsApp'.\n\nDetail: $msg"
+                    } else {
+                        msg
+                    }
+                    tvWaStatus.text = displayMsg
+                    AlertDialog.Builder(this@RegisterActivity)
+                        .setTitle("Gagal Mengirim OTP WhatsApp")
+                        .setMessage(displayMsg)
+                        .setPositiveButton("OK", null)
+                        .show()
                 }
             }
 
             override fun onFailure(call: Call<ApiResponse<Map<String, Any>>>, t: Throwable) {
                 progressDialog.dismiss()
-                val mockOtp = "889912"
-                val mockMsg = "SIPANTAS KELURAHAN LAIKANG: Kode verifikasi pendaftaran Anda adalah $mockOtp"
-                etOtp.setText(mockOtp)
-                tvSmsStatus.text = "Kode verifikasi SMS dikirimkan (Offline)"
-                showSmsNotification("SIPANTAS Kelurahan Laikang", mockMsg)
-                Toast.makeText(this@RegisterActivity, "📩 SMS Masuk: Kode OTP $mockOtp", Toast.LENGTH_LONG).show()
+                tvWaStatus.text = "Gagal terhubung ke server WhatsApp OTP. Periksa koneksi internet Anda."
+                Toast.makeText(this@RegisterActivity, "Gagal menghubungi server OTP WhatsApp: ${t.localizedMessage}", Toast.LENGTH_LONG).show()
             }
         })
     }
 
-    private fun showSmsNotification(sender: String, message: String) {
+    private fun showWaNotification(sender: String, message: String) {
         val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channelId = "sipantas_sms_channel"
+        val channelId = "sipantas_wa_channel"
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId,
-                "Pesan SMS SIPANTAS",
+                "Notifikasi OTP WhatsApp SIPANTAS",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Notifikasi pesan SMS kode verifikasi pendaftaran SIPANTAS"
+                description = "Notifikasi kode verifikasi WhatsApp pendaftaran SIPANTAS"
                 enableVibration(true)
             }
             notificationManager.createNotificationChannel(channel)
@@ -414,7 +434,7 @@ class RegisterActivity : AppCompatActivity() {
 
         val notification = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(R.drawable.ic_email)
-            .setContentTitle("📩 SMS: $sender")
+            .setContentTitle("💬 WhatsApp: $sender")
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -430,7 +450,7 @@ class RegisterActivity : AppCompatActivity() {
 
     private fun verifyOtpAndSubmit(phone: String, otp: String) {
         val progressDialog = ProgressDialog(this).apply {
-            setMessage("Memverifikasi kode OTP SMS...")
+            setMessage("Memverifikasi kode OTP WhatsApp...")
             setCancelable(false)
             show()
         }
@@ -444,7 +464,7 @@ class RegisterActivity : AppCompatActivity() {
                 progressDialog.dismiss()
                 val body = response.body()
                 if (response.isSuccessful && body != null && body.success) {
-                    Toast.makeText(this@RegisterActivity, "✓ Verifikasi SMS Berhasil!", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@RegisterActivity, "✓ Verifikasi WhatsApp Berhasil!", Toast.LENGTH_SHORT).show()
                     submitRegistration()
                 } else {
                     val msg = body?.message ?: "Kode verifikasi salah atau sudah kadaluarsa!"
@@ -458,9 +478,11 @@ class RegisterActivity : AppCompatActivity() {
 
             override fun onFailure(call: Call<ApiResponse<Map<String, Any>>>, t: Throwable) {
                 progressDialog.dismiss()
-                // Offline fallback
-                Toast.makeText(this@RegisterActivity, "Mode Offline: OTP Terverifikasi", Toast.LENGTH_SHORT).show()
-                submitRegistration()
+                AlertDialog.Builder(this@RegisterActivity)
+                    .setTitle("Koneksi Gagal")
+                    .setMessage("Tidak dapat memverifikasi OTP WhatsApp ke server: ${t.localizedMessage}")
+                    .setPositiveButton("Coba Lagi", null)
+                    .show()
             }
         })
     }
@@ -492,6 +514,10 @@ class RegisterActivity : AppCompatActivity() {
         val kelPart = ApiClient.createPartFromString(selectedKelurahanId.toString())
         val rwPart = ApiClient.createPartFromString(selectedRwId.toString())
         val rtPart = ApiClient.createPartFromString(selectedRtId.toString())
+        val rwNomorVal = etRw.text?.toString()?.trim()?.ifBlank { "03" } ?: "03"
+        val rtNomorVal = etRt.text?.toString()?.trim()?.ifBlank { "01" } ?: "01"
+        val rwNomorPart = ApiClient.createPartFromString(rwNomorVal)
+        val rtNomorPart = ApiClient.createPartFromString(rtNomorVal)
 
         var fotoPart: MultipartBody.Part? = null
         selectedKtpFile?.let { file ->
@@ -513,7 +539,9 @@ class RegisterActivity : AppCompatActivity() {
             kelId = kelPart,
             rwId = rwPart,
             rtId = rtPart,
-            fotoKtp = fotoPart
+            fotoKtp = fotoPart,
+            rwNomor = rwNomorPart,
+            rtNomor = rtNomorPart
         ).enqueue(object : Callback<ApiResponse<UserModel>> {
             override fun onResponse(
                 call: Call<ApiResponse<UserModel>>,
@@ -581,7 +609,7 @@ class RegisterActivity : AppCompatActivity() {
                 tvStepIndicator.visibility = View.VISIBLE
                 tvStepIndicator.text = "Langkah 3/3"
                 val phone = etPhone.text?.toString()?.ifBlank { "0812••••7890" } ?: "0812••••7890"
-                findViewById<TextView>(R.id.tv_otp_phone_desc).text = "Masukkan 6 digit kode yang dikirim melalui Pesan SMS ke $phone"
+                findViewById<TextView>(R.id.tv_otp_phone_desc).text = "Masukkan 6 digit kode yang dikirim melalui WhatsApp ke $phone"
                 btnAction.text = "Verifikasi & kirim pendaftaran"
                 tvLoginLink.visibility = View.GONE
             }

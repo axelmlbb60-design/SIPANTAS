@@ -38,6 +38,10 @@ class SessionManager(context: Context) {
         private const val KEY_PEKERJAAN = "pekerjaan"
         private const val KEY_STATUS_KAWIN = "status_kawin"
         private const val KEY_ALAMAT_KTP = "alamat_ktp"
+        private const val KEY_KOTA = "kota"
+        private const val KEY_PROVINSI = "provinsi"
+        private const val KEY_LAST_NOTIF_PREFIX = "last_notified_id_"
+        private const val KEY_BATTERY_PROMPT_SHOWN = "battery_prompt_shown"
 
         // Default base URL: IP laptop di jaringan Wi-Fi lokal untuk pengujian di HP fisik
         const val LAPTOP_WIFI_BASE_URL = "http://192.168.1.6/api_sipantas/"
@@ -76,6 +80,8 @@ class SessionManager(context: Context) {
             putString(KEY_PEKERJAAN, user.pekerjaan ?: "Wiraswasta")
             putString(KEY_STATUS_KAWIN, user.statusKawin ?: "Belum Kawin")
             putString(KEY_ALAMAT_KTP, user.alamatKtp ?: "")
+            putString(KEY_KOTA, user.kota ?: "Kota Makassar")
+            putString(KEY_PROVINSI, user.provinsi ?: "Sulawesi Selatan")
             apply()
         }
     }
@@ -126,14 +132,27 @@ class SessionManager(context: Context) {
     fun getPekerjaan(): String = prefs.getString(KEY_PEKERJAAN, "Wiraswasta") ?: "Wiraswasta"
     fun getStatusKawin(): String = prefs.getString(KEY_STATUS_KAWIN, "Belum Kawin") ?: "Belum Kawin"
     fun getAlamatKtp(): String = prefs.getString(KEY_ALAMAT_KTP, "") ?: ""
+    fun getKota(): String = prefs.getString(KEY_KOTA, "Kota Makassar") ?: "Kota Makassar"
+    fun getProvinsi(): String = prefs.getString(KEY_PROVINSI, "Sulawesi Selatan") ?: "Sulawesi Selatan"
+
+    fun getLastNotifiedId(userId: Int): Int = prefs.getInt(KEY_LAST_NOTIF_PREFIX + userId, 0)
+
+    fun setLastNotifiedId(userId: Int, notifId: Int) {
+        prefs.edit().putInt(KEY_LAST_NOTIF_PREFIX + userId, notifId).apply()
+    }
+
+    fun isBatteryOptimizationPromptShown(): Boolean = prefs.getBoolean(KEY_BATTERY_PROMPT_SHOWN, false)
+
+    fun setBatteryOptimizationPromptShown() {
+        prefs.edit().putBoolean(KEY_BATTERY_PROMPT_SHOWN, true).apply()
+    }
 
     fun getBaseUrl(): String {
         val saved = prefs.getString(KEY_BASE_URL, null)
-        if (saved == null || saved.contains("10.0.2.2")) {
-            // Default ke IP Wi-Fi Laptop (192.168.1.38) agar HP fisik langsung terhubung
+        if (saved.isNullOrBlank()) {
             return DEFAULT_BASE_URL
         }
-        return saved
+        return if (saved.endsWith("/")) saved else "$saved/"
     }
 
     fun setBaseUrl(url: String) {

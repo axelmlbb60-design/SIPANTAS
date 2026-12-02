@@ -1,5 +1,6 @@
 <?php
 require_once 'config.php';
+require_once 'relocation_helper.php';
 
 $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 if ($id <= 0) {
@@ -7,6 +8,8 @@ if ($id <= 0) {
 }
 
 try {
+    ensurePindahColumns($pdo);
+
     $sql = "SELECT 
                 p.*,
                 u.nama_lengkap,
@@ -22,6 +25,8 @@ try {
                 u.tipe_penduduk,
                 u.alamat_ktp,
                 u.alamat_domisili,
+                u.kota,
+                u.provinsi,
                 u.foto_ktp,
                 u.rt_id,
                 u.rw_id,
@@ -63,21 +68,21 @@ try {
     if (empty($pengajuan['nomor_rt'])) $pengajuan['nomor_rt'] = '01';
     if (empty($pengajuan['nomor_rw'])) $pengajuan['nomor_rw'] = '03';
 
-    // Retrieve officer names for RT and RW
+    // Retrieve officer names for RT and RW (tanpa label jabatan di belakang nama)
     $rtStmt = $pdo->prepare("SELECT nama_lengkap FROM users WHERE (role = 'rt' OR role = 'rtrw') AND rt_id = ? LIMIT 1");
     $rtStmt->execute([$pengajuan['rt_id']]);
     $rtOfficer = $rtStmt->fetch();
-    $pengajuan['nama_ketua_rt'] = $rtOfficer ? $rtOfficer['nama_lengkap'] : 'DAHLIA';
+    $pengajuan['nama_ketua_rt'] = $rtOfficer ? trim(preg_replace('/\s*\(.*?\)\s*/', '', $rtOfficer['nama_lengkap'])) : 'DAHLIA';
 
     $rwStmt = $pdo->prepare("SELECT nama_lengkap FROM users WHERE (role = 'rw' OR role = 'rtrw') AND rw_id = ? LIMIT 1");
     $rwStmt->execute([$pengajuan['rw_id']]);
     $rwOfficer = $rwStmt->fetch();
-    $pengajuan['nama_ketua_rw'] = $rwOfficer ? $rwOfficer['nama_lengkap'] : 'IR. MUH TAMRIN';
+    $pengajuan['nama_ketua_rw'] = $rwOfficer ? trim(preg_replace('/\s*\(.*?\)\s*/', '', $rwOfficer['nama_lengkap'])) : 'IR. MUH TAMRIN';
 
     $lurahStmt = $pdo->prepare("SELECT nama_lengkap FROM users WHERE role IN ('kelurahan', 'kecamatan') LIMIT 1");
     $lurahStmt->execute();
     $lurahOfficer = $lurahStmt->fetch();
-    $pengajuan['nama_lurah'] = $lurahOfficer ? $lurahOfficer['nama_lengkap'] : 'Drs. H. Mulyadi';
+    $pengajuan['nama_lurah'] = $lurahOfficer ? trim(preg_replace('/\s*\(.*?\)\s*/', '', $lurahOfficer['nama_lengkap'])) : 'Drs. H. Mulyadi';
 
     // Attach full URLs with robust fallback
     if (!empty($pengajuan['dokumen_lampiran'])) {

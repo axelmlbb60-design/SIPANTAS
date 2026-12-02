@@ -1,5 +1,6 @@
 package com.example.sipantas
 
+import com.example.sipantas.ui.KeyboardInsetsHelper
 import android.app.ProgressDialog
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -41,11 +42,7 @@ class LetterDetailActivity : AppCompatActivity() {
 
         sessionManager = SessionManager(this)
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.detail_root)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
-        }
+        KeyboardInsetsHelper.apply(findViewById(R.id.detail_root))
 
         findViewById<ImageView>(R.id.btn_back).setOnClickListener {
             finish()
@@ -96,7 +93,13 @@ class LetterDetailActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.tv_detail_applicant_name).text = "Pemohon: ${item.namaLengkap ?: sessionManager.getNama()}"
         findViewById<TextView>(R.id.tv_detail_applicant_nik).text = "NIK: ${item.nik ?: sessionManager.getNik()}"
         findViewById<TextView>(R.id.tv_detail_purpose).text = "Keperluan: ${item.keperluan}"
-        findViewById<TextView>(R.id.tv_detail_destination).text = "Tujuan Wilayah: " + if (item.tujuanWilayah == "tempat_kos") "Wilayah Tempat Kos / Sementara" else "Wilayah Sesuai KTP Asli"
+        val destinationStr = if (!item.pindahKelurahan.isNullOrBlank()) {
+            val jln = item.pindahAlamatJalan?.takeIf { it.isNotBlank() }?.let { "$it, " } ?: ""
+            "Tujuan Pindah: ${jln}RT ${item.pindahRt ?: "-"} / RW ${item.pindahRw ?: "-"}, Kel. ${item.pindahKelurahan}, Kec. ${item.pindahKecamatan ?: "-"}, ${item.pindahKota ?: "-"}, Prov. ${item.pindahProvinsi ?: "-"}"
+        } else {
+            "Tujuan Wilayah: " + if (item.tujuanWilayah == "tempat_kos") "Wilayah Tempat Kos / Sementara" else "Wilayah Sesuai KTP Asli"
+        }
+        findViewById<TextView>(R.id.tv_detail_destination).text = destinationStr
         findViewById<TextView>(R.id.tv_detail_date).text = "Diajukan: ${item.createdAt.take(19)}"
 
         // Status Badge
@@ -217,7 +220,7 @@ class LetterDetailActivity : AppCompatActivity() {
         if ((currentRole == "rt" || currentRole == "rtrw") && item.status == "menunggu_rt") {
             layoutRtActions.visibility = View.VISIBLE
             findViewById<MaterialButton>(R.id.btn_rt_approve_signature).setOnClickListener {
-                showDigitalSignatureCanvasDialog(isRw = false)
+                confirmApproveWithTemplateSignature(isRw = false)
             }
             findViewById<MaterialButton>(R.id.btn_rt_reject).setOnClickListener {
                 showRejectionDialog(actorType = "rt")
@@ -225,7 +228,7 @@ class LetterDetailActivity : AppCompatActivity() {
         } else if ((currentRole == "rw" || currentRole == "rtrw") && (item.status == "menunggu_rw" || item.status == "disetujui_rt")) {
             layoutRwActions?.visibility = View.VISIBLE
             findViewById<MaterialButton>(R.id.btn_rw_approve_signature)?.setOnClickListener {
-                showDigitalSignatureCanvasDialog(isRw = true)
+                confirmApproveWithTemplateSignature(isRw = true)
             }
             findViewById<MaterialButton>(R.id.btn_rw_reject)?.setOnClickListener {
                 showRejectionDialog(actorType = "rw")
@@ -483,6 +486,22 @@ class LetterDetailActivity : AppCompatActivity() {
         dialog.show()
     }
 
+    private fun confirmApproveWithTemplateSignature(isRw: Boolean) {
+        val roleTitle = if (isRw) "Ketua RW" else "Ketua RT"
+        AlertDialog.Builder(this)
+            .setTitle("Persetujuan $roleTitle")
+            .setMessage("Setujui pengajuan surat ini? Tanda tangan template resmi $roleTitle akan langsung tertempel pada dokumen tanpa perlu tanda tangan ulang.")
+            .setPositiveButton("Menyetujui & Tempel TTD") { _, _ ->
+                if (isRw) {
+                    submitRwApproval(null)
+                } else {
+                    submitRtApproval(null)
+                }
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
     private fun submitRtApproval(signatureBase64: String?) {
         val progressDialog = ProgressDialog(this).apply {
             setMessage("Menyimpan tanda tangan & persetujuan Ketua RT...")
@@ -491,6 +510,7 @@ class LetterDetailActivity : AppCompatActivity() {
         }
 
         val actorName = sessionManager.getNama()
+        val actorId = sessionManager.getUserId()
         val apiService = ApiClient.getService(this)
 
         apiService.actionRt(
@@ -498,13 +518,14 @@ class LetterDetailActivity : AppCompatActivity() {
             action = "setujui",
             nama = actorName,
             alasan = null,
-            signature = signatureBase64
+            signature = signatureBase64,
+            petugasId = actorId
         ).enqueue(object : Callback<ApiResponse<Map<String, Any>>> {
             override fun onResponse(call: Call<ApiResponse<Map<String, Any>>>, response: Response<ApiResponse<Map<String, Any>>>) {
                 progressDialog.dismiss()
                 val body = response.body()
                 if (response.isSuccessful && body != null && body.success) {
-                    Toast.makeText(this@LetterDetailActivity, "Surat berhasil disetujui Ketua RT dan diteruskan ke Ketua RW!", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@LetterDetailActivity, "Surat berhasil disetujui Ketua RT dan TTD template langsung tertempel!", Toast.LENGTH_LONG).show()
                     loadPengajuanDetail()
                 } else {
                     Toast.makeText(this@LetterDetailActivity, body?.message ?: "Gagal menyetujui surat", Toast.LENGTH_LONG).show()
@@ -520,12 +541,13 @@ class LetterDetailActivity : AppCompatActivity() {
 
     private fun submitRwApproval(signatureBase64: String?) {
         val progressDialog = ProgressDialog(this).apply {
-            setMessage("Menyimpan tanda tangan & persetujuan Ketua RW...")
+            setMessage("Menyimpan persetujuan & menempelkan TTD template Ketua RW...")
             setCancelable(false)
             show()
         }
 
         val actorName = sessionManager.getNama()
+        val actorId = sessionManager.getUserId()
         val apiService = ApiClient.getService(this)
 
         apiService.actionRw(
@@ -533,13 +555,14 @@ class LetterDetailActivity : AppCompatActivity() {
             action = "setujui",
             nama = actorName,
             alasan = null,
-            signature = signatureBase64
+            signature = signatureBase64,
+            petugasId = actorId
         ).enqueue(object : Callback<ApiResponse<Map<String, Any>>> {
             override fun onResponse(call: Call<ApiResponse<Map<String, Any>>>, response: Response<ApiResponse<Map<String, Any>>>) {
                 progressDialog.dismiss()
                 val body = response.body()
                 if (response.isSuccessful && body != null && body.success) {
-                    Toast.makeText(this@LetterDetailActivity, "Surat berhasil disetujui Ketua RW dan diteruskan ke Kelurahan!", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@LetterDetailActivity, "Surat berhasil disetujui Ketua RW dan TTD template langsung tertempel!", Toast.LENGTH_LONG).show()
                     loadPengajuanDetail()
                 } else {
                     Toast.makeText(this@LetterDetailActivity, body?.message ?: "Gagal menyetujui surat", Toast.LENGTH_LONG).show()
@@ -838,6 +861,8 @@ class LetterDetailActivity : AppCompatActivity() {
                 try {
                     val url = java.net.URL(resolvedUrl)
                     val conn = url.openConnection() as java.net.HttpURLConnection
+                    conn.setRequestProperty("ngrok-skip-browser-warning", "true")
+                    conn.setRequestProperty("Bypass-Tunnel-Reminder", "true")
                     conn.connectTimeout = 6000
                     conn.readTimeout = 6000
                     conn.instanceFollowRedirects = true

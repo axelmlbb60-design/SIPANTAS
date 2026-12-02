@@ -1,5 +1,6 @@
 package com.example.sipantas
 
+import com.example.sipantas.ui.KeyboardInsetsHelper
 import android.app.ProgressDialog
 import android.content.Intent
 import android.os.Bundle
@@ -35,11 +36,7 @@ class LoginActivity : AppCompatActivity() {
 
         sessionManager = SessionManager(this)
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.login_root)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
-        }
+        KeyboardInsetsHelper.apply(findViewById(R.id.login_root))
 
         currentRole = intent.getStringExtra("EXTRA_SELECTED_ROLE") ?: "Warga"
         val tvRoleChip = findViewById<TextView>(R.id.tv_role_chip)
@@ -105,8 +102,12 @@ class LoginActivity : AppCompatActivity() {
             startActivity(intent)
         }
         findViewById<TextView>(R.id.tv_forgot_password).setOnLongClickListener {
-            showServerIpDialog()
+            startActivity(Intent(this, ServerSettingsActivity::class.java))
             true
+        }
+
+        findViewById<MaterialButton>(R.id.btn_server_settings_login).setOnClickListener {
+            startActivity(Intent(this, ServerSettingsActivity::class.java))
         }
 
         val etPassword = findViewById<TextInputEditText>(R.id.et_password)
@@ -173,6 +174,9 @@ class LoginActivity : AppCompatActivity() {
                     }
 
                     sessionManager.saveUserSession(user)
+                    com.example.sipantas.notification.NotificationHelper.createNotificationChannel(this@LoginActivity)
+                    com.example.sipantas.notification.NotificationSyncService.start(this@LoginActivity)
+                    com.example.sipantas.notification.NotificationSyncReceiver.scheduleWatchdog(this@LoginActivity)
 
                     Toast.makeText(this@LoginActivity, "Selamat datang, ${user.namaLengkap}!", Toast.LENGTH_SHORT).show()
 
@@ -207,9 +211,9 @@ class LoginActivity : AppCompatActivity() {
     private fun showOfflineOptionsDialog(errorDetail: String) {
         AlertDialog.Builder(this)
             .setTitle("Koneksi Server Terputus")
-            .setMessage("Aplikasi tidak dapat terhubung ke REST API di:\n${sessionManager.getBaseUrl()}\n\nDetail: $errorDetail\n\nPastikan Apache & MySQL di XAMPP aktif. Anda juga dapat mengubah IP Server jika menguji di HP fisik.")
-            .setPositiveButton("Ubah URL Server") { _, _ ->
-                showServerIpDialog()
+            .setMessage("Aplikasi tidak dapat terhubung ke REST API di:\n${sessionManager.getBaseUrl()}\n\nDetail: $errorDetail\n\nJika HP dan laptop berada di jaringan berbeda, jalankan start_public_tunnel.bat di laptop lalu masukkan URL HTTPS Tunnel di Pengaturan Server.")
+            .setPositiveButton("Atur URL Server") { _, _ ->
+                startActivity(Intent(this, ServerSettingsActivity::class.java))
             }
             .setNegativeButton("Tutup", null)
             .show()

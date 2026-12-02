@@ -1,5 +1,6 @@
 package com.example.sipantas
 
+import com.example.sipantas.ui.KeyboardInsetsHelper
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -13,8 +14,14 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.example.sipantas.data.ApiResponse
 import com.example.sipantas.data.SessionManager
+import com.example.sipantas.data.UserModel
+import com.example.sipantas.network.ApiClient
 import com.google.android.material.button.MaterialButton
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
 
 class BiodataActivity : AppCompatActivity() {
 
@@ -27,17 +34,30 @@ class BiodataActivity : AppCompatActivity() {
 
         sessionManager = SessionManager(this)
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.biodata_root)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
-        }
+        KeyboardInsetsHelper.apply(findViewById(R.id.biodata_root))
 
         findViewById<ImageView>(R.id.btn_back).setOnClickListener {
             finish()
         }
 
         setupBiodataView()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val userId = sessionManager.getUserId()
+        if (userId > 0) {
+            ApiClient.getService(this).getProfile(userId).enqueue(object : Callback<ApiResponse<UserModel>> {
+                override fun onResponse(call: Call<ApiResponse<UserModel>>, response: Response<ApiResponse<UserModel>>) {
+                    val user = response.body()?.data
+                    if (response.isSuccessful && response.body()?.success == true && user != null) {
+                        sessionManager.saveUserSession(user)
+                        setupBiodataView()
+                    }
+                }
+                override fun onFailure(call: Call<ApiResponse<UserModel>>, t: Throwable) { }
+            })
+        }
     }
 
     private fun setupBiodataView() {
@@ -93,7 +113,9 @@ class BiodataActivity : AppCompatActivity() {
                 val rw = sessionManager.getRw().ifBlank { "03" }
                 val kel = sessionManager.getKelurahan().ifBlank { "Laikang" }
                 val kec = sessionManager.getKecamatan().ifBlank { "Biringkanaya" }
-                findViewById<TextView>(R.id.tv_warga_wilayah).text = "RT $rt / RW $rw, Kelurahan $kel, Kecamatan $kec, Kota Makassar"
+                val kota = sessionManager.getKota().ifBlank { "Kota Makassar" }
+                val prov = sessionManager.getProvinsi().ifBlank { "Sulawesi Selatan" }
+                findViewById<TextView>(R.id.tv_warga_wilayah).text = "RT $rt / RW $rw, $kel, $kec, $kota, Prov. $prov"
 
                 findViewById<MaterialButton>(R.id.btn_warga_view_ktp).setOnClickListener {
                     showKtpPreviewDialog()

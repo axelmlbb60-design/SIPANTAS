@@ -484,7 +484,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Tindakan Verifikasi Ketua RT (Tahap 1)"
+                    android:text="Tindakan Verifikasi Ketua RT (Tahap 2)"
                     android:textColor="@color/text_primary"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -493,7 +493,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Sebagai Ketua RT, Anda memeriksa berkas warga dan membubuhkan tanda tangan digital tahap 1 untuk diteruskan ke Ketua RW."
+                    android:text="Sebagai Ketua RT, Anda memeriksa berkas warga dan membubuhkan tanda tangan digital untuk diteruskan ke Ketua RW."
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
 
@@ -545,7 +545,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Tindakan Verifikasi Ketua RW (Tahap 2)"
+                    android:text="Tindakan Verifikasi Ketua RW (Tahap 3)"
                     android:textColor="@color/text_primary"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -606,7 +606,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Tindakan Pengesahan Kecamatan"
+                    android:text="Tindakan Pengesahan Kelurahan (Tahap 4)"
                     android:textColor="@color/text_primary"
                     android:textSize="14sp"
                     android:textStyle="bold" />

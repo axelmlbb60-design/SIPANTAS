@@ -1,5 +1,6 @@
 <?php
 require_once 'config.php';
+require_once 'relocation_helper.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 
@@ -30,25 +31,28 @@ try {
                 if ($rwId <= 0 && !empty($officer['rw_id'])) {
                     $rwId = (int)$officer['rw_id'];
                 }
+                list($offRtNorm, $offRwNorm) = resolveWilayahNomorByIds($pdo, $rtId, $rwId);
                 if ($officer['role'] === 'rt') {
                     if ($rtId > 0) {
-                        $where[] = "u.rt_id = ?";
-                        $params[] = $rtId;
+                        $where[] = "(u.rt_id = ? OR ((rt.nomor_rt = ? OR CAST(rt.nomor_rt AS UNSIGNED) = CAST(? AS UNSIGNED)) AND (rw.nomor_rw = ? OR CAST(rw.nomor_rw AS UNSIGNED) = CAST(? AS UNSIGNED) OR u.rw_id = ?)))";
+                        array_push($params, $rtId, $offRtNorm, $offRtNorm, $offRwNorm, $offRwNorm, $rwId);
                     }
-                } elseif ($officer['role'] === 'rw') {
+                } elseif ($officer['role'] === 'rw' || $officer['role'] === 'rtrw') {
                     if ($rwId > 0) {
-                        $where[] = "u.rw_id = ?";
-                        $params[] = $rwId;
+                        $where[] = "(u.rw_id = ? OR rw.nomor_rw = ? OR CAST(rw.nomor_rw AS UNSIGNED) = CAST(? AS UNSIGNED))";
+                        array_push($params, $rwId, $offRwNorm, $offRwNorm);
                     }
                 }
             }
         } else {
             if ($rtId > 0) {
-                $where[] = "u.rt_id = ?";
-                $params[] = $rtId;
+                list($offRtNorm, $offRwNorm) = resolveWilayahNomorByIds($pdo, $rtId, $rwId);
+                $where[] = "(u.rt_id = ? OR ((rt.nomor_rt = ? OR CAST(rt.nomor_rt AS UNSIGNED) = CAST(? AS UNSIGNED)) AND (rw.nomor_rw = ? OR CAST(rw.nomor_rw AS UNSIGNED) = CAST(? AS UNSIGNED) OR u.rw_id = ?)))";
+                array_push($params, $rtId, $offRtNorm, $offRtNorm, $offRwNorm, $offRwNorm, $rwId);
             } elseif ($rwId > 0) {
-                $where[] = "u.rw_id = ?";
-                $params[] = $rwId;
+                list($offRtNorm, $offRwNorm) = resolveWilayahNomorByIds($pdo, 0, $rwId);
+                $where[] = "(u.rw_id = ? OR rw.nomor_rw = ? OR CAST(rw.nomor_rw AS UNSIGNED) = CAST(? AS UNSIGNED))";
+                array_push($params, $rwId, $offRwNorm, $offRwNorm);
             }
         }
 

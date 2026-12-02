@@ -1,5 +1,6 @@
 package com.example.sipantas
 
+import com.example.sipantas.ui.KeyboardInsetsHelper
 import android.app.ProgressDialog
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -51,11 +52,7 @@ class ProfileActivity : AppCompatActivity() {
 
         sessionManager = SessionManager(this)
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.profile_root)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, 0)
-            insets
-        }
+        KeyboardInsetsHelper.apply(findViewById(R.id.profile_root), includeBottomSystemBar = false)
 
         BottomNavHelper.setupBottomNav(this, BottomNavHelper.TAB_BANTUAN)
 
@@ -74,6 +71,34 @@ class ProfileActivity : AppCompatActivity() {
         setupProfileHeader()
         setupRoleSpecificMenus()
         setupCommonMenus()
+
+        if (intent.getBooleanExtra("EXTRA_OPEN_VERIFIKASI_WARGA", false)) {
+            val role = sessionManager.getRole().lowercase()
+            if (role in listOf("rt", "rw", "rtrw", "kelurahan", "kecamatan", "petugas kelurahan", "admin")) {
+                startActivity(Intent(this, VerifikasiWargaActivity::class.java))
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        BottomNavHelper.setupBottomNav(this, BottomNavHelper.TAB_BANTUAN)
+        syncLatestProfile()
+    }
+
+    private fun syncLatestProfile() {
+        val userId = sessionManager.getUserId()
+        if (userId <= 0) return
+        ApiClient.getService(this).getProfile(userId).enqueue(object : Callback<ApiResponse<UserModel>> {
+            override fun onResponse(call: Call<ApiResponse<UserModel>>, response: Response<ApiResponse<UserModel>>) {
+                val user = response.body()?.data
+                if (response.isSuccessful && response.body()?.success == true && user != null) {
+                    sessionManager.saveUserSession(user)
+                    setupProfileHeader()
+                }
+            }
+            override fun onFailure(call: Call<ApiResponse<UserModel>>, t: Throwable) { }
+        })
     }
 
     private fun setupProfileHeader() {
@@ -133,8 +158,12 @@ class ProfileActivity : AppCompatActivity() {
         if (avatarUrl.isNotBlank() && avatarUrl.startsWith("http")) {
             Thread {
                 try {
-                    val url = URL(avatarUrl)
-                    val bmp = BitmapFactory.decodeStream(url.openStream())
+                    val conn = URL(avatarUrl).openConnection() as java.net.HttpURLConnection
+                    conn.setRequestProperty("ngrok-skip-browser-warning", "true")
+                    conn.setRequestProperty("Bypass-Tunnel-Reminder", "true")
+                    conn.connectTimeout = 5000
+                    conn.readTimeout = 5000
+                    val bmp = BitmapFactory.decodeStream(conn.inputStream)
                     if (bmp != null) {
                         runOnUiThread {
                             ivAvatar.setImageBitmap(bmp)
@@ -314,7 +343,7 @@ class ProfileActivity : AppCompatActivity() {
         if (role == "rt" || role == "rtrw") {
             menuVerifikasi.visibility = View.VISIBLE
             menuVerifikasi.setOnClickListener {
-                showVerifikasiWargaList()
+                startActivity(Intent(this, VerifikasiWargaActivity::class.java))
             }
         } else {
             menuVerifikasi.visibility = View.GONE
@@ -337,7 +366,7 @@ class ProfileActivity : AppCompatActivity() {
         if (role == "warga") {
             menuPindah.visibility = View.VISIBLE
             menuPindah.setOnClickListener {
-                showPindahDomisiliDialog()
+                startActivity(Intent(this, PindahDomisiliActivity::class.java))
             }
         } else {
             menuPindah.visibility = View.GONE
@@ -374,6 +403,8 @@ class ProfileActivity : AppCompatActivity() {
                 .setTitle("Keluar Akun")
                 .setMessage("Apakah Anda yakin ingin keluar dari akun SIPANTAS?")
                 .setPositiveButton("Keluar") { _, _ ->
+                    com.example.sipantas.notification.NotificationSyncService.stop(this)
+                    com.example.sipantas.notification.NotificationSyncReceiver.cancelWatchdog(this)
                     sessionManager.logout()
                     val intent = Intent(this, LoginActivity::class.java).apply {
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
@@ -384,112 +415,6 @@ class ProfileActivity : AppCompatActivity() {
                 .setNegativeButton("Batal", null)
                 .show()
         }
-    }
-
-    private fun showPindahDomisiliDialog() {
-        val layout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(50, 40, 50, 20)
-        }
-
-        val etAlamatTujuan = EditText(this).apply {
-            hint = "Alamat tujuan pindah (Jalan, RT/RW, Kelurahan)"
-        }
-        val etAlasan = EditText(this).apply {
-            hint = "Alasan pindah (Contoh: Pindah kerja / dinas)"
-        }
-
-        // Pilihan Dokumen Pendukung
-        val tvDocTitle = TextView(this).apply {
-            text = "Dokumen Pendukung (Wajib):"
-            textSize = 13f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setPadding(0, 24, 0, 8)
-        }
-        val tvDocStatus = TextView(this).apply {
-            text = "✓ Terlampir: Dokumen KTP & KK Pemohon"
-            setTextColor(ContextCompat.getColor(this@ProfileActivity, R.color.status_success))
-            textSize = 12f
-            setPadding(0, 0, 0, 16)
-        }
-
-        val btnPickDoc = MaterialButton(this).apply {
-            text = "Pilih / Ganti Berkas Pendukung"
-            textSize = 12f
-            strokeWidth = 2
-            setOnClickListener {
-                val options = arrayOf(
-                    "Gunakan KTP & KK Akun (Rekomendasi)",
-                    "Lampirkan Surat Tugas / Kontrak Kerja",
-                    "Lampirkan Surat Keterangan Pindah Lainnya"
-                )
-                AlertDialog.Builder(this@ProfileActivity)
-                    .setTitle("Pilih Jenis Dokumen Pendukung")
-                    .setItems(options) { _, which ->
-                        tvDocStatus.text = "✓ Terlampir: ${options[which]}"
-                        Toast.makeText(this@ProfileActivity, "${options[which]} dipilih", Toast.LENGTH_SHORT).show()
-                    }
-                    .show()
-            }
-        }
-
-        layout.addView(etAlamatTujuan)
-        layout.addView(etAlasan)
-        layout.addView(tvDocTitle)
-        layout.addView(tvDocStatus)
-        layout.addView(btnPickDoc)
-
-        AlertDialog.Builder(this)
-            .setTitle("Permohonan Pindah Domisili")
-            .setMessage("Mengajukan permohonan surat keterangan pindah domisili beserta dokumen pendukung:")
-            .setView(layout)
-            .setPositiveButton("Kirim Permohonan") { _, _ ->
-                val alamat = etAlamatTujuan.text.toString().trim()
-                val alasan = etAlasan.text.toString().trim()
-                if (alamat.isBlank()) {
-                    Toast.makeText(this, "Alamat tujuan wajib diisi!", Toast.LENGTH_SHORT).show()
-                    return@setPositiveButton
-                }
-                // Mock base64 doc payload or file indicator
-                val sampleDocBase64 = "data:image/jpeg;base64,/9j/4AAQSkZJRg=="
-                submitPindahDomisili(alamat, alasan, sampleDocBase64)
-            }
-            .setNegativeButton("Batal", null)
-            .show()
-    }
-
-    private fun submitPindahDomisili(alamat: String, alasan: String, docBase64: String?) {
-        val progressDialog = ProgressDialog(this).apply {
-            setMessage("Mengirim permohonan pindah domisili...")
-            setCancelable(false)
-            show()
-        }
-
-        val apiService = ApiClient.getService(this)
-        apiService.ajukanPindah("ajukan_pindah", sessionManager.getUserId(), alamat, alasan, docBase64).enqueue(object : Callback<ApiResponse<Map<String, Any>>> {
-            override fun onResponse(call: Call<ApiResponse<Map<String, Any>>>, response: Response<ApiResponse<Map<String, Any>>>) {
-                progressDialog.dismiss()
-                val body = response.body()
-                if (response.isSuccessful && body != null && body.success) {
-                    sessionManager.updateUserStatus("proses_pindah")
-                    setupProfileHeader()
-                    AlertDialog.Builder(this@ProfileActivity)
-                        .setTitle("✅ Permohonan Pindah Terkirim")
-                        .setMessage("Permohonan Anda dan draf Surat Keterangan Pindah Domisili telah diteruskan ke Ketua RT untuk pelepasan.")
-                        .setPositiveButton("OK", null)
-                        .show()
-                } else {
-                    Toast.makeText(this@ProfileActivity, body?.message ?: "Gagal memproses permohonan", Toast.LENGTH_SHORT).show()
-                }
-            }
-
-            override fun onFailure(call: Call<ApiResponse<Map<String, Any>>>, t: Throwable) {
-                progressDialog.dismiss()
-                sessionManager.updateUserStatus("proses_pindah")
-                setupProfileHeader()
-                Toast.makeText(this@ProfileActivity, "Permohonan disimpan secara lokal (Offline mode).", Toast.LENGTH_LONG).show()
-            }
-        })
     }
 
     private fun showChangePasswordDialog() {

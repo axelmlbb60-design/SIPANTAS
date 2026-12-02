@@ -199,6 +199,18 @@
                 </LinearLayout>
             </LinearLayout>
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_server_settings_login"
+                style="@style/Widget.SIPANTAS.Button.Outlined"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="14dp"
+                android:text="🌐 Atur URL Server (Wi-Fi / Beda Jaringan)"
+                android:textColor="@color/brand_primary"
+                android:textSize="12.5sp"
+                app:cornerRadius="10dp"
+                app:strokeColor="@color/brand_primary" />
+
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 

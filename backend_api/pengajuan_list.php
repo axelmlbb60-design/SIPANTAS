@@ -1,5 +1,6 @@
 <?php
 require_once 'config.php';
+require_once 'relocation_helper.php';
 
 $userId = isset($_GET['user_id']) ? (int)$_GET['user_id'] : 0;
 $role = isset($_GET['role']) ? trim($_GET['role']) : '';
@@ -37,12 +38,13 @@ try {
         $params[] = $userId;
     }
 
+    list($offRtNorm, $offRwNorm) = resolveWilayahNomorByIds($pdo, $officerRtId, $officerRwId);
+
     // Role-based territorial filtering for officers
     if ($role === 'rt') {
-        // Ketua RT HANYA melihat surat dari warga di RT beliau
         if ($officerRtId > 0) {
-            $whereClauses[] = "u.rt_id = ?";
-            $params[] = $officerRtId;
+            $whereClauses[] = "(u.rt_id = ? OR ((rt.nomor_rt = ? OR CAST(rt.nomor_rt AS UNSIGNED) = CAST(? AS UNSIGNED)) AND (rw.nomor_rw = ? OR CAST(rw.nomor_rw AS UNSIGNED) = CAST(? AS UNSIGNED) OR u.rw_id = ?)))";
+            array_push($params, $officerRtId, $offRtNorm, $offRtNorm, $offRwNorm, $offRwNorm, $officerRwId);
         }
         if (!empty($status)) {
             $whereClauses[] = "p.status = ?";
@@ -51,10 +53,9 @@ try {
             $whereClauses[] = "p.status IN ('menunggu_rt', 'menunggu_rw', 'menunggu_kelurahan', 'menunggu_kecamatan', 'selesai', 'ditolak_rt')";
         }
     } elseif ($role === 'rw') {
-        // Ketua RW HANYA melihat surat dari warga di seluruh RT di bawah RW beliau
         if ($officerRwId > 0) {
-            $whereClauses[] = "u.rw_id = ?";
-            $params[] = $officerRwId;
+            $whereClauses[] = "(u.rw_id = ? OR rw.nomor_rw = ? OR CAST(rw.nomor_rw AS UNSIGNED) = CAST(? AS UNSIGNED))";
+            array_push($params, $officerRwId, $offRwNorm, $offRwNorm);
         }
         if (!empty($status)) {
             $whereClauses[] = "p.status = ?";

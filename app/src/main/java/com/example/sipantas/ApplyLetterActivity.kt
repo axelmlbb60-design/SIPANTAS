@@ -1,5 +1,6 @@
 package com.example.sipantas
 
+import com.example.sipantas.ui.KeyboardInsetsHelper
 import android.app.ProgressDialog
 import android.content.Intent
 import android.net.Uri
@@ -32,7 +33,8 @@ import java.io.FileOutputStream
 class ApplyLetterActivity : AppCompatActivity() {
 
     private lateinit var sessionManager: SessionManager
-    private var letterType: String = "Surat Keterangan Domisili"
+    private var letterType: String = "Surat Keterangan Berdomisili/KTP Sementara"
+    private var isCustomLetter: Boolean = false
     private var currentStep: Int = 1
 
     private var attachmentFile: File? = null
@@ -52,6 +54,9 @@ class ApplyLetterActivity : AppCompatActivity() {
     private lateinit var stepLine1: View
     private lateinit var stepLine2: View
 
+    private lateinit var containerCustomLetterType: View
+    private lateinit var etCustomLetterType: TextInputEditText
+    private lateinit var tvLetterTypeTitle: TextView
     private lateinit var etPurpose: TextInputEditText
     private lateinit var rgDestination: RadioGroup
     private lateinit var rbKtpAsli: RadioButton
@@ -82,13 +87,11 @@ class ApplyLetterActivity : AppCompatActivity() {
         setContentView(R.layout.activity_apply_letter)
 
         sessionManager = SessionManager(this)
-        letterType = intent.getStringExtra("EXTRA_LETTER_TYPE") ?: "Surat Keterangan Domisili"
+        isCustomLetter = intent.getBooleanExtra("EXTRA_IS_CUSTOM", false)
+        letterType = intent.getStringExtra("EXTRA_LETTER_TYPE")
+            ?: if (isCustomLetter) "" else "Surat Keterangan Berdomisili/KTP Sementara"
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.apply_letter_root)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
-        }
+        KeyboardInsetsHelper.apply(findViewById(R.id.apply_letter_root))
 
         initViews()
         setupListeners()
@@ -100,7 +103,16 @@ class ApplyLetterActivity : AppCompatActivity() {
             handleBackNavigation()
         }
 
-        findViewById<TextView>(R.id.tv_letter_type_title).text = letterType
+        tvLetterTypeTitle = findViewById(R.id.tv_letter_type_title)
+        tvLetterTypeTitle.text = if (isCustomLetter) "Tambahkan Sendiri (Jenis Surat Lainnya)" else letterType
+        containerCustomLetterType = findViewById(R.id.container_custom_letter_type)
+        etCustomLetterType = findViewById(R.id.et_custom_letter_type)
+        if (isCustomLetter) {
+            containerCustomLetterType.visibility = View.VISIBLE
+        } else {
+            containerCustomLetterType.visibility = View.GONE
+        }
+
         findViewById<TextView>(R.id.tv_applicant_name).text = "Nama: ${sessionManager.getNama()}"
         findViewById<TextView>(R.id.tv_applicant_nik).text = "NIK: ${sessionManager.getNik()}"
         findViewById<TextView>(R.id.tv_applicant_address).text = "Domisili: ${sessionManager.getAlamatDomisili().ifBlank { "RT " + sessionManager.getRt() + " / RW " + sessionManager.getRw() }}"
@@ -149,6 +161,16 @@ class ApplyLetterActivity : AppCompatActivity() {
         btnPrimaryAction.setOnClickListener {
             when (currentStep) {
                 1 -> {
+                    if (isCustomLetter) {
+                        val customName = etCustomLetterType.text?.toString()?.trim() ?: ""
+                        if (customName.isEmpty()) {
+                            etCustomLetterType.error = "Harap tuliskan nama/jenis surat yang Anda ajukan!"
+                            Toast.makeText(this, "Harap tulis jenis surat yang ingin diajukan!", Toast.LENGTH_SHORT).show()
+                            return@setOnClickListener
+                        }
+                        letterType = customName
+                        tvLetterTypeTitle.text = letterType
+                    }
                     val purpose = etPurpose.text.toString().trim()
                     if (purpose.isEmpty()) {
                         Toast.makeText(this, "Harap isi keperluan pengajuan surat!", Toast.LENGTH_SHORT).show()
@@ -206,7 +228,7 @@ class ApplyLetterActivity : AppCompatActivity() {
                 stepLine1.setBackgroundColor(inactiveLine)
                 stepLine2.setBackgroundColor(inactiveLine)
 
-                btnPrimaryAction.text = "Lanjut ke berkas persyaratan"
+                btnPrimaryAction.text = "Lanjut ke Berkas"
                 btnSecondaryAction.visibility = View.GONE
             }
             2 -> {
@@ -229,9 +251,9 @@ class ApplyLetterActivity : AppCompatActivity() {
                 stepLine1.setBackgroundColor(activeLine)
                 stepLine2.setBackgroundColor(inactiveLine)
 
-                btnPrimaryAction.text = "Lanjut ke tinjauan pengajuan"
+                btnPrimaryAction.text = "Lanjut Tinjau"
                 btnSecondaryAction.visibility = View.VISIBLE
-                btnSecondaryAction.text = "Kembali ke data pemohon"
+                btnSecondaryAction.text = "Kembali"
             }
             3 -> {
                 layoutStep1.visibility = View.GONE
@@ -265,9 +287,9 @@ class ApplyLetterActivity : AppCompatActivity() {
                     "Lampiran: Menggunakan data dokumen profil terverifikasi"
                 }
 
-                btnPrimaryAction.text = "Kirim pengajuan surat"
+                btnPrimaryAction.text = "Kirim Pengajuan"
                 btnSecondaryAction.visibility = View.VISIBLE
-                btnSecondaryAction.text = "Ubah data pengajuan"
+                btnSecondaryAction.text = "Ubah Data"
             }
         }
     }

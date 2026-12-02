@@ -1,5 +1,6 @@
 <?php
 require_once 'config.php';
+require_once 'fcm_helper.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 
@@ -68,7 +69,18 @@ try {
         if ($action === 'create') {
             $userId = isset($_POST['user_id']) ? (int)$_POST['user_id'] : 0;
             $judul = isset($_POST['judul']) ? trim($_POST['judul']) : '';
-            $kategori = isset($_POST['kategori']) ? trim($_POST['kategori']) : 'Infrastruktur';
+            $rawKategori = strtolower(trim($_POST['kategori'] ?? 'infrastruktur'));
+            if (strpos($rawKategori, 'bersih') !== false || strpos($rawKategori, 'sampah') !== false) {
+                $kategori = 'kebersihan';
+            } elseif (strpos($rawKategori, 'aman') !== false) {
+                $kategori = 'keamanan';
+            } elseif (strpos($rawKategori, 'sosial') !== false) {
+                $kategori = 'sosial';
+            } elseif (strpos($rawKategori, 'infrastruktur') !== false || strpos($rawKategori, 'fasilitas') !== false || strpos($rawKategori, 'jalan') !== false || strpos($rawKategori, 'lampu') !== false) {
+                $kategori = 'infrastruktur';
+            } else {
+                $kategori = 'lainnya';
+            }
             $deskripsi = isset($_POST['deskripsi']) ? trim($_POST['deskripsi']) : '';
             $lokasi = isset($_POST['lokasi']) ? trim($_POST['lokasi']) : '';
 
@@ -105,7 +117,46 @@ try {
 
             $stmt = $pdo->prepare("INSERT INTO laporan_warga (user_id, judul, kategori, deskripsi, lokasi, foto_bukti, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'terkirim', NOW(), NOW())");
             $stmt->execute([$userId, $judul, $kategori, $deskripsi, $lokasi, $fotoBuktiPath]);
-            $id = $pdo->lastInsertId();
+            $id = (int)$pdo->lastInsertId();
+
+            // Notifikasi ke warga pelapor, semua Ketua RT wilayah pelapor (atau fallback), dan petugas kelurahan
+            $uStmt = $pdo->prepare("SELECT nama_lengkap, rt_id, rw_id, kelurahan_id FROM users WHERE id = ?");
+            $uStmt->execute([$userId]);
+            $pelapor = $uStmt->fetch();
+            $namaPelapor = $pelapor ? $pelapor['nama_lengkap'] : 'Warga';
+
+            createInAppNotification($pdo, $userId, "📢 Laporan Warga Terkirim", "Laporan \"{$judul}\" telah diterima sistem dan diteruskan ke Ketua RT & Kelurahan.", 'laporan', $id);
+
+            $rtRecipients = [];
+            if ($pelapor && !empty($pelapor['rt_id'])) {
+                $rtStmt = $pdo->prepare("SELECT id FROM users WHERE LOWER(role) IN ('rt', 'rtrw') AND rt_id = ?");
+                $rtStmt->execute([$pelapor['rt_id']]);
+                $rtRecipients = $rtStmt->fetchAll(PDO::FETCH_COLUMN);
+            }
+            if (empty($rtRecipients) && $pelapor && !empty($pelapor['rw_id'])) {
+                $rtStmt = $pdo->prepare("SELECT id FROM users WHERE LOWER(role) IN ('rt', 'rtrw') AND rw_id = ?");
+                $rtStmt->execute([$pelapor['rw_id']]);
+                $rtRecipients = $rtStmt->fetchAll(PDO::FETCH_COLUMN);
+            }
+            if (empty($rtRecipients)) {
+                $rtRecipients = $pdo->query("SELECT id FROM users WHERE LOWER(role) IN ('rt', 'rtrw')")->fetchAll(PDO::FETCH_COLUMN);
+            }
+            foreach (array_unique($rtRecipients) as $rtUid) {
+                createInAppNotification($pdo, (int)$rtUid, "📢 Laporan Baru dari Warga", "Warga {$namaPelapor} melaporkan: \"{$judul}\" di {$lokasi}.", 'laporan', $id);
+            }
+
+            // Teruskan notifikasi laporan juga ke RW dan Kelurahan
+            if ($pelapor && !empty($pelapor['rw_id'])) {
+                $rwStmt = $pdo->prepare("SELECT id FROM users WHERE LOWER(role) = 'rw' AND rw_id = ?");
+                $rwStmt->execute([$pelapor['rw_id']]);
+                foreach ($rwStmt->fetchAll(PDO::FETCH_COLUMN) as $rwUid) {
+                    createInAppNotification($pdo, (int)$rwUid, "📢 Laporan Baru Warga RW", "Warga {$namaPelapor} melaporkan: \"{$judul}\" di {$lokasi}.", 'laporan', $id);
+                }
+            }
+            $kelUsers = $pdo->query("SELECT id FROM users WHERE LOWER(role) IN ('kelurahan', 'kecamatan')")->fetchAll(PDO::FETCH_COLUMN);
+            foreach ($kelUsers as $kelUid) {
+                createInAppNotification($pdo, (int)$kelUid, "📢 Laporan Warga Masuk", "Warga {$namaPelapor} melaporkan: \"{$judul}\" di {$lokasi}.", 'laporan', $id);
+            }
 
             responseJson(true, "Laporan warga berhasil dikirim", [
                 'id' => $id,
@@ -164,6 +215,15 @@ try {
             } else {
                 $stmt = $pdo->prepare("UPDATE laporan_warga SET status = ?, tanggapan_petugas = ?, updated_at = NOW() WHERE id = ?");
                 $stmt->execute([$status, $tanggapan, $id]);
+            }
+
+            // Kirim notifikasi ke warga pelapor
+            $lapStmt = $pdo->prepare("SELECT user_id, judul FROM laporan_warga WHERE id = ?");
+            $lapStmt->execute([$id]);
+            if ($lapRow = $lapStmt->fetch()) {
+                $statusText = ($status === 'selesai') ? 'Selesai Ditindaklanjuti' : (($status === 'diproses') ? 'Sedang Diproses' : ucfirst($status));
+                $pesanNotif = "Laporan Anda \"{$lapRow['judul']}\" berstatus: {$statusText}." . (!empty($tanggapan) ? " Tanggapan: {$tanggapan}" : "");
+                createInAppNotification($pdo, (int)$lapRow['user_id'], "🛠️ Pembaruan Status Laporan", $pesanNotif, 'laporan', $id);
             }
 
             responseJson(true, "Laporan penanganan warga berhasil diperbarui!", [
