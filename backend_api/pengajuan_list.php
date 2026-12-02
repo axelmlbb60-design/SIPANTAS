@@ -10,36 +10,82 @@ try {
     $whereClauses = [];
     $params = [];
 
+    $officerRtId = isset($_GET['rt_id']) ? (int)$_GET['rt_id'] : 0;
+    $officerRwId = isset($_GET['rw_id']) ? (int)$_GET['rw_id'] : 0;
+
+    // Ambil data penugasan wilayah jika userId diberikan
+    if ($userId > 0) {
+        $uStmt = $pdo->prepare("SELECT role, rt_id, rw_id FROM users WHERE id = ?");
+        $uStmt->execute([$userId]);
+        $currUser = $uStmt->fetch();
+        if ($currUser) {
+            if (empty($role)) {
+                $role = $currUser['role'];
+            }
+            if ($officerRtId <= 0 && !empty($currUser['rt_id'])) {
+                $officerRtId = (int)$currUser['rt_id'];
+            }
+            if ($officerRwId <= 0 && !empty($currUser['rw_id'])) {
+                $officerRwId = (int)$currUser['rw_id'];
+            }
+        }
+    }
+
     // Filter by user for warga role
     if ($userId > 0 && ($role === 'warga' || empty($role))) {
         $whereClauses[] = "p.user_id = ?";
         $params[] = $userId;
     }
 
-    // Role-based filtering for officers
-    if ($role === 'rtrw') {
-        // RT/RW can see submissions waiting for RT or relevant to their wilayah
+    // Role-based territorial filtering for officers
+    if ($role === 'rt') {
+        // Ketua RT HANYA melihat surat dari warga di RT beliau
+        if ($officerRtId > 0) {
+            $whereClauses[] = "u.rt_id = ?";
+            $params[] = $officerRtId;
+        }
         if (!empty($status)) {
             $whereClauses[] = "p.status = ?";
             $params[] = $status;
         } else {
-            // Default view for RT/RW: prioritize menunggu_rt, but allow seeing all
-            // If rt_id or rw_id is passed
-            if (!empty($_GET['rt_id'])) {
-                $whereClauses[] = "(u.rt_id = ? OR p.tujuan_wilayah = 'tempat_kos')";
-                $params[] = (int)$_GET['rt_id'];
-            }
+            $whereClauses[] = "p.status IN ('menunggu_rt', 'menunggu_rw', 'menunggu_kelurahan', 'menunggu_kecamatan', 'selesai', 'ditolak_rt')";
         }
-    } elseif ($role === 'kecamatan') {
-        // Kecamatan sees submissions that passed RT (menunggu_kecamatan) or completed/rejected
+    } elseif ($role === 'rw') {
+        // Ketua RW HANYA melihat surat dari warga di seluruh RT di bawah RW beliau
+        if ($officerRwId > 0) {
+            $whereClauses[] = "u.rw_id = ?";
+            $params[] = $officerRwId;
+        }
+        if (!empty($status)) {
+            $whereClauses[] = "p.status = ?";
+            $params[] = $status;
+        } else {
+            $whereClauses[] = "p.status IN ('menunggu_rw', 'menunggu_kelurahan', 'menunggu_kecamatan', 'selesai', 'ditolak_rw')";
+        }
+    } elseif ($role === 'rtrw') {
+        if ($officerRtId > 0) {
+            $whereClauses[] = "u.rt_id = ?";
+            $params[] = $officerRtId;
+        }
         if (!empty($status)) {
             $whereClauses[] = "p.status = ?";
             $params[] = $status;
         }
+    } elseif ($role === 'kelurahan' || $role === 'kecamatan') {
+        if (!empty($status)) {
+            if ($status === 'menunggu_kelurahan' || $status === 'menunggu_kecamatan') {
+                $whereClauses[] = "p.status IN ('menunggu_kelurahan', 'menunggu_kecamatan')";
+            } else {
+                $whereClauses[] = "p.status = ?";
+                $params[] = $status;
+            }
+        } else {
+            $whereClauses[] = "p.status IN ('menunggu_kelurahan', 'menunggu_kecamatan', 'selesai', 'ditolak_kelurahan', 'ditolak_kecamatan')";
+        }
     }
 
     // Explicit status filter if provided and not already handled
-    if (!empty($status) && $role !== 'rtrw' && $role !== 'kecamatan') {
+    if (!empty($status) && $role !== 'rt' && $role !== 'rw' && $role !== 'rtrw' && $role !== 'kelurahan' && $role !== 'kecamatan') {
         $whereClauses[] = "p.status = ?";
         $params[] = $status;
     }
@@ -86,6 +132,9 @@ try {
         }
         if (!empty($item['tanda_tangan_rt'])) {
             $item['tanda_tangan_rt_url'] = getBaseUrl() . '/' . $item['tanda_tangan_rt'];
+        }
+        if (!empty($item['tanda_tangan_rw'])) {
+            $item['tanda_tangan_rw_url'] = getBaseUrl() . '/' . $item['tanda_tangan_rw'];
         }
     }
 

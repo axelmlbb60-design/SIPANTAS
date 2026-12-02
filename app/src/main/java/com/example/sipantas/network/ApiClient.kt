@@ -45,6 +45,16 @@ object ApiClient {
         return apiService!!
     }
 
+    fun getBaseUrl(context: Context): String {
+        return SessionManager(context).getBaseUrl()
+    }
+
+    fun setBaseUrl(context: Context, url: String) {
+        SessionManager(context).setBaseUrl(url)
+        currentBaseUrl = null
+        apiService = null
+    }
+
     fun createPartFromString(value: String): RequestBody {
         return value.toRequestBody("text/plain".toMediaTypeOrNull())
     }

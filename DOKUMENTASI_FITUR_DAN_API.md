@@ -60,8 +60,21 @@
    - Memberikan surat pelepasan dan RT baru dapat menerima warga ke wilayah barunya.
 
 ### C. Untuk Kelurahan / Kecamatan & Admin
-1. **Pengesahan Surat Tingkat Kecamatan & Nomor Antrean:**
-   - Memeriksa surat yang telah disetujui RT/RW dan mengesahkan dokumen resmi.
+1. **Portal Web Admin SIPANTAS (`/admin/login.php`):**
+   - Halaman login khusus berbasis web dengan pemilihan tab peran: **Administrator Sistem** dan **Petugas Kelurahan**.
+   - Dilengkapi tombol *1-Klik Masuk Cepat* untuk kemudahan demo dan pengujian.
+   - **Kredensial Akun Resmi Administrator Sistem:**
+     - URL: `http://localhost/api_sipantas/admin/login.php`
+     - Username: `admin`
+     - Kata Sandi: `admin123`
+     - Hak Akses: Manajemen Pengguna, Kelola Petugas Kelurahan (tambah akun & reset password), Kelola Pejabat RT/RW (tambah akun baru RT/RW, ubah data & password tanpa registrasi ulang), Pangkalan Data Warga KK, Monitoring Surat, Antrean Loket, dan Pengaduan Warga.
+   - **Kredensial Akun Resmi Petugas Kelurahan:**
+     - URL: `http://localhost/api_sipantas/admin/login.php`
+     - Username: `kelurahan`
+     - Kata Sandi: `kelurahan123`
+     - Hak Akses: Persetujuan akhir surat kelurahan, penentuan hari & waktu kehadiran warga di kantor, monitoring antrean loket pelayanan.
+2. **Pengesahan Surat Tingkat Kecamatan & Nomor Antrean:**
+   - Memeriksa surat yang telah disetujui RT/RW dan mengesahkan dokumen resmi serta menentukan hari & jam kunjungan warga.
 2. **Penerbitan Kode Verifikasi QR Resmi:**
    - Saat surat disetujui kecamatan (`selesai`), sistem otomatis menghasilkan token kriptografis unik (`SIPANTAS-YYYYMMDD-XXXXX-HASH`) dan membuat QR Code digital.
 3. **Dashboard Statistik Wilayah:**
@@ -93,8 +106,9 @@
 | `/pengajuan_create.php` | POST | Pengajuan surat baru warga | `user_id`, `jenis_surat`, `keperluan`, `tujuan_wilayah` (`ktp_asli`/`tempat_kos`), `dokumen_lampiran` (maks 2MB) |
 | `/pengajuan_list.php` | GET | Daftar pengajuan | `user_id`, `role`, `status`, `rt_id`, `search` |
 | `/pengajuan_detail.php` | GET | Detail pengajuan lengkap + Jejak Audit | `id` |
-| `/pengajuan_action_rt.php` | POST | Persetujuan TTD kanvas / penolakan RT | `pengajuan_id`, `action` (`setujui`/`tolak`), `petugas_nama`, `signature_base64`, `alasan` (wajib jika tolak) |
-| `/pengajuan_action_kecamatan.php` | POST | Pengesahan surat & terbitkan token QR | `pengajuan_id`, `action` (`setujui`/`tolak`), `petugas_nama`, `alasan` |
+| `/pengajuan_action_rt.php` | POST | Persetujuan TTD kanvas / penolakan Ketua RT (Tahap 1) | `pengajuan_id`, `action` (`setujui`/`tolak`), `petugas_nama`, `signature_base64`, `alasan` (wajib jika tolak) |
+| `/pengajuan_action_rw.php` | POST | Persetujuan TTD kanvas / penolakan Ketua RW (Tahap 2) | `pengajuan_id`, `action` (`setujui`/`tolak`), `petugas_nama`, `signature_base64`, `alasan` (wajib jika tolak) |
+| `/pengajuan_action_kecamatan.php` | POST | Pengesahan surat & terbitkan token QR oleh Kelurahan (Tahap Akhir) | `pengajuan_id`, `action` (`setujui`/`tolak`), `petugas_nama`, `alasan` |
 | `/verify_qr.php` | GET/POST | Verifikasi keabsahan dokumen QR | `token` |
 | `/pengajuan_delete.php` | POST | Pembatalan pengajuan oleh warga | `pengajuan_id`, `user_id` |
 | `/warga_verifikasi.php` | GET/POST | List & aktivasi pendaftaran warga baru oleh RT | `status`, `user_id`, `action` (`aktifkan`/`tolak`) |
@@ -114,8 +128,9 @@
 
 | Peran (Role) | NIK | Kata Sandi | Deskripsi |
 |---|---|---|---|
-| **Warga (Aktif)** | `7371010101010001` | `warga123` | Budi Santoso (RT 03 / RW 02, Kel. Daya) |
-| **Warga (Baru)** | `7371010101010002` | `warga123` | Siti Rahmawati (Status: Menunggu Verifikasi) |
-| **Ketua RT / RW** | `7371010202020001` | `rtrw123` | Ahmad Fauzi (Ketua RT 03 / RW 02) |
-| **Petugas Kecamatan** | `7371010303030001` | `kecamatan123` | Drs. H. Mulyadi (Kecamatan Biringkanaya) |
+| **Warga (Aktif)** | `7371010101010001` | `warga123` | Budi Santoso (RT 03 / RW 02, Kelurahan Paccerakkang) |
+| **Warga (Baru)** | `7371010101010002` | `warga123` | Siti Rahmawati (Status: Menunggu Verifikasi RT) |
+| **Ketua RT** | `7371010202020001` | `rtrw123` / `rt123` | Ahmad Fauzi (Ketua RT 03 / RW 02) |
+| **Ketua RW** | `7371010202020002` | `rtrw123` / `rw123` | Bambang Sudarsono (Ketua RW 02) |
+| **Petugas Kelurahan** | `7371010303030001` | `kelurahan123` / `kecamatan123` | Drs. H. Mulyadi (Kelurahan Laikang) |
 | **Admin Sistem** | `7371010404040001` | `admin123` | Administrator Sistem SIPANTAS |

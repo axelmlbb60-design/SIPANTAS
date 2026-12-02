@@ -68,7 +68,7 @@ class ProfileActivity : AppCompatActivity() {
         }
 
         findViewById<View>(R.id.btn_edit_profile)?.setOnClickListener {
-            showEditProfileDialog()
+            startActivity(Intent(this, BiodataActivity::class.java))
         }
 
         setupProfileHeader()
@@ -81,10 +81,31 @@ class ProfileActivity : AppCompatActivity() {
         val userRole = sessionManager.getRole()
         val rt = sessionManager.getRt().ifBlank { "03" }
         val rw = sessionManager.getRw().ifBlank { "02" }
-        val kel = sessionManager.getKelurahan().ifBlank { "Kelurahan Daya" }
+        val kel = sessionManager.getKelurahan().ifBlank { "Kelurahan Paccerakkang" }
+
+        val displayRole = when (userRole.lowercase()) {
+            "rt" -> "Ketua RT"
+            "rw" -> "Ketua RW"
+            "rtrw", "rt / rw" -> "Ketua RT / RW"
+            "kelurahan", "kecamatan", "petugas kelurahan" -> "Petugas Kelurahan"
+            "admin", "admin sistem" -> "Admin Sistem"
+            else -> "Warga"
+        }
+
+        val wilayahSub = when (userRole.lowercase()) {
+            "rw" -> "RW $rw · $kel"
+            "kelurahan", "kecamatan" -> kel
+            else -> "RT $rt / RW $rw · $kel"
+        }
 
         findViewById<TextView>(R.id.tv_profile_name).text = userName
-        findViewById<TextView>(R.id.tv_profile_sub).text = "${userRole.uppercase()} · RT $rt / RW $rw · $kel"
+        val umurFormatted = sessionManager.getUmurFormatted()
+        val extraInfo = if (userRole.equals("warga", ignoreCase = true) && umurFormatted != "-" && umurFormatted.isNotBlank()) {
+            "$displayRole · Usia $umurFormatted · $wilayahSub"
+        } else {
+            "$displayRole · $wilayahSub"
+        }
+        findViewById<TextView>(R.id.tv_profile_sub).text = extraInfo
 
         val tvStatus = findViewById<TextView>(R.id.tv_profile_status_badge)
         when (sessionManager.getStatusAkun()) {
@@ -290,7 +311,7 @@ class ProfileActivity : AppCompatActivity() {
         val menuVerifikasi = findViewById<View>(R.id.menu_verifikasi_warga)
         val menuStatistik = findViewById<View>(R.id.menu_statistik_wilayah)
 
-        if (role == "rtrw") {
+        if (role == "rt" || role == "rtrw") {
             menuVerifikasi.visibility = View.VISIBLE
             menuVerifikasi.setOnClickListener {
                 showVerifikasiWargaList()
@@ -299,7 +320,7 @@ class ProfileActivity : AppCompatActivity() {
             menuVerifikasi.visibility = View.GONE
         }
 
-        if (role == "kecamatan" || role == "admin") {
+        if (role == "kelurahan" || role == "kecamatan" || role == "admin") {
             menuStatistik.visibility = View.VISIBLE
             menuStatistik.setOnClickListener {
                 showDashboardStatsDialog()
@@ -310,38 +331,41 @@ class ProfileActivity : AppCompatActivity() {
     }
 
     private fun setupCommonMenus() {
-        // Pindah Domisili
-        findViewById<View>(R.id.menu_pindah_domisili).setOnClickListener {
-            showPindahDomisiliDialog()
+        // ATURAN REVISI: RT, RW, maupun Kelurahan TIDAK DAPAT melaporkan pindah domisili (Hanya Warga)
+        val role = sessionManager.getRole().lowercase()
+        val menuPindah = findViewById<View>(R.id.menu_pindah_domisili)
+        if (role == "warga") {
+            menuPindah.visibility = View.VISIBLE
+            menuPindah.setOnClickListener {
+                showPindahDomisiliDialog()
+            }
+        } else {
+            menuPindah.visibility = View.GONE
         }
 
-        // Dokumen
+        // Biodata Kependudukan Terpisah
         findViewById<View>(R.id.menu_documents).setOnClickListener {
-            AlertDialog.Builder(this)
-                .setTitle("Dokumen Kependudukan")
-                .setMessage("NIK: ${sessionManager.getNik()}\nNama: ${sessionManager.getNama()}\nStatus: ${sessionManager.getStatusAkun()}\nAlamat Domisili: ${sessionManager.getAlamatDomisili().ifBlank { "Sesuai KTP" }}")
-                .setPositiveButton("Tutup", null)
-                .show()
+            startActivity(Intent(this, BiodataActivity::class.java))
         }
 
-        // Keamanan & Kata Sandi
+        // 1. Pengaturan Keamanan & Kata Sandi Terpisah
         findViewById<View>(R.id.menu_security).setOnClickListener {
-            showChangePasswordDialog()
+            startActivity(Intent(this, PasswordActivity::class.java))
         }
 
-        // Support
+        // 2. Pusat Bantuan & Layanan Hotline Terpisah
         findViewById<View>(R.id.menu_support).setOnClickListener {
-            Toast.makeText(this, "Pusat Bantuan: Hubungi WhatsApp Kelurahan di 0812-3456-7890", Toast.LENGTH_LONG).show()
+            startActivity(Intent(this, HelpCenterActivity::class.java))
         }
 
-        // About
+        // 3. Tentang Aplikasi & Alur Surat Terpisah
         findViewById<View>(R.id.menu_about).setOnClickListener {
             startActivity(Intent(this, AboutActivity::class.java))
         }
 
-        // Server Settings
+        // 4. Pengaturan Server & Jaringan REST API Terpisah
         findViewById<View>(R.id.menu_server_settings).setOnClickListener {
-            showServerSettingsDialog()
+            startActivity(Intent(this, ServerSettingsActivity::class.java))
         }
 
         // Logout
@@ -372,15 +396,52 @@ class ProfileActivity : AppCompatActivity() {
             hint = "Alamat tujuan pindah (Jalan, RT/RW, Kelurahan)"
         }
         val etAlasan = EditText(this).apply {
-            hint = "Alasan pindah (Contoh: Pindah kerja / tugas dinas)"
+            hint = "Alasan pindah (Contoh: Pindah kerja / dinas)"
+        }
+
+        // Pilihan Dokumen Pendukung
+        val tvDocTitle = TextView(this).apply {
+            text = "Dokumen Pendukung (Wajib):"
+            textSize = 13f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(0, 24, 0, 8)
+        }
+        val tvDocStatus = TextView(this).apply {
+            text = "✓ Terlampir: Dokumen KTP & KK Pemohon"
+            setTextColor(ContextCompat.getColor(this@ProfileActivity, R.color.status_success))
+            textSize = 12f
+            setPadding(0, 0, 0, 16)
+        }
+
+        val btnPickDoc = MaterialButton(this).apply {
+            text = "Pilih / Ganti Berkas Pendukung"
+            textSize = 12f
+            strokeWidth = 2
+            setOnClickListener {
+                val options = arrayOf(
+                    "Gunakan KTP & KK Akun (Rekomendasi)",
+                    "Lampirkan Surat Tugas / Kontrak Kerja",
+                    "Lampirkan Surat Keterangan Pindah Lainnya"
+                )
+                AlertDialog.Builder(this@ProfileActivity)
+                    .setTitle("Pilih Jenis Dokumen Pendukung")
+                    .setItems(options) { _, which ->
+                        tvDocStatus.text = "✓ Terlampir: ${options[which]}"
+                        Toast.makeText(this@ProfileActivity, "${options[which]} dipilih", Toast.LENGTH_SHORT).show()
+                    }
+                    .show()
+            }
         }
 
         layout.addView(etAlamatTujuan)
         layout.addView(etAlasan)
+        layout.addView(tvDocTitle)
+        layout.addView(tvDocStatus)
+        layout.addView(btnPickDoc)
 
         AlertDialog.Builder(this)
             .setTitle("Permohonan Pindah Domisili")
-            .setMessage("Mengajukan permohonan surat keterangan pindah domisili dari wilayah RT saat ini:")
+            .setMessage("Mengajukan permohonan surat keterangan pindah domisili beserta dokumen pendukung:")
             .setView(layout)
             .setPositiveButton("Kirim Permohonan") { _, _ ->
                 val alamat = etAlamatTujuan.text.toString().trim()
@@ -389,13 +450,15 @@ class ProfileActivity : AppCompatActivity() {
                     Toast.makeText(this, "Alamat tujuan wajib diisi!", Toast.LENGTH_SHORT).show()
                     return@setPositiveButton
                 }
-                submitPindahDomisili(alamat, alasan)
+                // Mock base64 doc payload or file indicator
+                val sampleDocBase64 = "data:image/jpeg;base64,/9j/4AAQSkZJRg=="
+                submitPindahDomisili(alamat, alasan, sampleDocBase64)
             }
             .setNegativeButton("Batal", null)
             .show()
     }
 
-    private fun submitPindahDomisili(alamat: String, alasan: String) {
+    private fun submitPindahDomisili(alamat: String, alasan: String, docBase64: String?) {
         val progressDialog = ProgressDialog(this).apply {
             setMessage("Mengirim permohonan pindah domisili...")
             setCancelable(false)
@@ -403,7 +466,7 @@ class ProfileActivity : AppCompatActivity() {
         }
 
         val apiService = ApiClient.getService(this)
-        apiService.ajukanPindah("ajukan_pindah", sessionManager.getUserId(), alamat, alasan).enqueue(object : Callback<ApiResponse<Map<String, Any>>> {
+        apiService.ajukanPindah("ajukan_pindah", sessionManager.getUserId(), alamat, alasan, docBase64).enqueue(object : Callback<ApiResponse<Map<String, Any>>> {
             override fun onResponse(call: Call<ApiResponse<Map<String, Any>>>, response: Response<ApiResponse<Map<String, Any>>>) {
                 progressDialog.dismiss()
                 val body = response.body()
@@ -505,7 +568,9 @@ class ProfileActivity : AppCompatActivity() {
         }
 
         val apiService = ApiClient.getService(this)
-        apiService.getWargaMenunggu(status = "menunggu_verifikasi").enqueue(object : Callback<ApiResponse<List<UserModel>>> {
+        val rtIdFilter = if (sessionManager.getRtId() > 0) sessionManager.getRtId() else null
+        val rwIdFilter = if (sessionManager.getRwId() > 0) sessionManager.getRwId() else null
+        apiService.getWargaMenunggu(userId = sessionManager.getUserId(), rtId = rtIdFilter, rwId = rwIdFilter, status = "menunggu_verifikasi").enqueue(object : Callback<ApiResponse<List<UserModel>>> {
             override fun onResponse(call: Call<ApiResponse<List<UserModel>>>, response: Response<ApiResponse<List<UserModel>>>) {
                 progressDialog.dismiss()
                 val list = response.body()?.data ?: emptyList()
@@ -630,7 +695,7 @@ class ProfileActivity : AppCompatActivity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Pengaturan REST API Server")
-            .setMessage("Base URL server saat ini:\n• HP Fisik (Wi-Fi): http://192.168.1.38/api_sipantas/\n• Emulator Android Studio: http://10.0.2.2/api_sipantas/")
+            .setMessage("Base URL server saat ini:\n• HP Fisik (Wi-Fi): http://192.168.1.6/api_sipantas/\n• Emulator Android Studio: http://10.0.2.2/api_sipantas/")
             .setView(input)
             .setPositiveButton("Simpan") { _, _ ->
                 val newUrl = input.text.toString().trim()

@@ -7,7 +7,7 @@ Dengan SIPANTAS, warga dapat mengajukan permohonan berbagai jenis surat kependud
 * **Repositori Resmi GitHub:** [https://github.com/axelmlbb60-design/SIPANTAS](https://github.com/axelmlbb60-design/SIPANTAS)
 * **Branch Utama:** `main`
 * **Berkas Installer Aplikasi (Android):** [Unduh APK Debug (11.3 MB)](app/build/outputs/apk/debug/app-debug.apk)
-* **Akses Portal Web Admin & Kelurahan:** `http://192.168.1.38/api_sipantas/admin/login.php`
+* **Akses Portal Web Admin & Kelurahan:** `http://localhost/api_sipantas/admin/login.php` (atau `http://192.168.1.6/api_sipantas/admin/login.php`)
 
 ---
 
@@ -246,13 +246,13 @@ Sistem SIPANTAS dirancang dengan pembagian kewenangan yang jelas untuk mencegah 
 
 1. **Persiapan Koneksi:**
    * Pastikan perangkat laptop (server lokal) dan ponsel Android Anda terhubung ke jaringan Wi-Fi yang sama.
-   * Alamat IP Server default: `http://192.168.1.38/api_sipantas/`.
+   * Alamat IP Server default: `http://192.168.1.6/api_sipantas/`.
 2. **Pemasangan Aplikasi di HP:**
    * Salin berkas [app-debug.apk](app/build/outputs/apk/debug/app-debug.apk) ke memori HP Android Anda, lalu buka berkas untuk menginstal.
    * Apabila muncul peringatan instalasi sumber tidak dikenal, pilih *"Tetap Instal"*.
 3. **Pengaturan Alamat Server di Aplikasi:**
    * Buka aplikasi SIPANTAS. Jika muncul pemberitahuan sambungan server, ketuk tombol **"Ubah URL Server"**, pastikan terisi:
-     `http://192.168.1.38/api_sipantas/` lalu simpan.
+     `http://192.168.1.6/api_sipantas/` lalu simpan.
 4. **Akun Uji Coba Cepat (Demo):**
    * **Warga Aktif:** NIK `7371471240100001` / Password: `password123` *(Axel Zhaesar Tandibua - RT 01 / RW 03)*
    * **Ketua RT 01:** Username `rt_01` atau NIK `7371010202020001` / Password: `password123` *(Dahlia - Ketua RT 01)*

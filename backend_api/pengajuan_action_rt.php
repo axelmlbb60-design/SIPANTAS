@@ -20,8 +20,13 @@ if ($action !== 'setujui' && $action !== 'tolak') {
 }
 
 try {
-    // Check current state of submission
-    $stmtCheck = $pdo->prepare("SELECT id, status, nomor_surat FROM pengajuan_surat WHERE id = ?");
+    // Check current state of submission along with citizen's territorial data
+    $stmtCheck = $pdo->prepare("
+        SELECT p.id, p.status, p.nomor_surat, p.user_id, u.rw_id, u.rt_id, u.nama_lengkap as nama_warga 
+        FROM pengajuan_surat p 
+        JOIN users u ON p.user_id = u.id 
+        WHERE p.id = ?
+    ");
     $stmtCheck->execute([$pengajuanId]);
     $current = $stmtCheck->fetch();
 
@@ -48,16 +53,32 @@ try {
             }
         }
 
-        // Update status to 'menunggu_kecamatan' (approved by RT, forwarded to Kecamatan)
-        $newStatus = 'menunggu_kecamatan';
+        // Update status to 'menunggu_rw' (approved by RT, forwarded to Ketua RW)
+        $newStatus = 'menunggu_rw';
         $stmtUpdate = $pdo->prepare("UPDATE pengajuan_surat SET status = ?, tanda_tangan_rt = COALESCE(?, tanda_tangan_rt), catatan_penolakan = NULL, updated_at = NOW() WHERE id = ?");
         $stmtUpdate->execute([$newStatus, $signaturePath, $pengajuanId]);
 
         // Audit log
-        $stmtLog = $pdo->prepare("INSERT INTO audit_log (pengajuan_id, action, actor_name, actor_role, notes, created_at) VALUES (?, 'APPROVED_RT', ?, 'rtrw', 'Disetujui oleh RT/RW dengan tanda tangan digital kanvas. Diteruskan ke Kecamatan.', NOW())");
+        $stmtLog = $pdo->prepare("INSERT INTO audit_log (pengajuan_id, action, actor_name, actor_role, notes, created_at) VALUES (?, 'APPROVED_RT', ?, 'rt', 'Disetujui oleh Ketua RT dengan tanda tangan digital kanvas. Diteruskan ke Ketua RW.', NOW())");
         $stmtLog->execute([$pengajuanId, $petugasNama]);
 
-        responseJson(true, "Pengajuan surat berhasil disetujui oleh RT/RW dan diteruskan ke Kecamatan", [
+        // Kirim notifikasi HANYA ke Ketua RW yang menaungi wilayah RT / warga bersangkutan
+        require_once 'fcm_helper.php';
+        $targetRw = null;
+        if (!empty($current['rw_id'])) {
+            $rwStmt = $pdo->prepare("SELECT id, nama_lengkap FROM users WHERE role IN ('rw', 'rtrw') AND rw_id = ? LIMIT 1");
+            $rwStmt->execute([$current['rw_id']]);
+            $targetRw = $rwStmt->fetch();
+        }
+
+        if ($targetRw) {
+            createInAppNotification($pdo, $targetRw['id'], "✍️ Surat Menunggu TTD Ketua RW", "Surat {$current['nomor_surat']} (Warga {$current['nama_warga']}) telah disetujui Ketua RT ($petugasNama) dan menunggu tanda tangan Ketua RW wilayah Anda.", 'pengajuan_rw', $pengajuanId);
+        }
+
+        // Notifikasi ke warga pemohon
+        createInAppNotification($pdo, $current['user_id'], "✅ Surat Disetujui Ketua RT", "Surat {$current['nomor_surat']} telah disetujui Ketua RT ($petugasNama) dan sedang diteruskan ke Ketua RW untuk tanda tangan.", 'pengajuan_disetujui_rt', $pengajuanId);
+
+        responseJson(true, "Pengajuan surat berhasil disetujui oleh Ketua RT dan diteruskan ke Ketua RW", [
             'pengajuan_id' => $pengajuanId,
             'status' => $newStatus,
             'signature_path' => $signaturePath ? getBaseUrl() . '/' . $signaturePath : null
@@ -65,7 +86,7 @@ try {
 
     } else { // 'tolak'
         if (empty($alasan)) {
-            responseJson(false, "Alasan penolakan wajib diisi oleh RT/RW", null, 400);
+            responseJson(false, "Alasan penolakan wajib diisi oleh Ketua RT", null, 400);
         }
 
         $newStatus = 'ditolak_rt';
@@ -73,8 +94,12 @@ try {
         $stmtUpdate->execute([$newStatus, $alasan, $pengajuanId]);
 
         // Audit log
-        $stmtLog = $pdo->prepare("INSERT INTO audit_log (pengajuan_id, action, actor_name, actor_role, notes, created_at) VALUES (?, 'REJECTED_RT', ?, 'rtrw', ?, NOW())");
-        $stmtLog->execute([$pengajuanId, $petugasNama, "Ditolak oleh RT/RW: " . $alasan]);
+        $stmtLog = $pdo->prepare("INSERT INTO audit_log (pengajuan_id, action, actor_name, actor_role, notes, created_at) VALUES (?, 'REJECTED_RT', ?, 'rt', ?, NOW())");
+        $stmtLog->execute([$pengajuanId, $petugasNama, "Ditolak oleh Ketua RT: " . $alasan]);
+
+        // Kirim notifikasi ke Warga pemohon
+        require_once 'fcm_helper.php';
+        createInAppNotification($pdo, $current['user_id'], "❌ Pengajuan Ditolak Ketua RT", "Permohonan surat {$current['nomor_surat']} ditolak oleh Ketua RT. Alasan: " . $alasan, 'pengajuan_ditolak', $pengajuanId);
 
         responseJson(true, "Pengajuan berhasil ditolak dengan alasan tersimpan", [
             'pengajuan_id' => $pengajuanId,

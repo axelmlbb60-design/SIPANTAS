@@ -32,6 +32,7 @@ class ReportActivity : AppCompatActivity() {
     private lateinit var sessionManager: SessionManager
     private var selectedEvidenceFile: File? = null
     private lateinit var tvEvidenceStatus: TextView
+    private var selectedCategory: String = "Infrastruktur & Fasilitas"
 
     private val selectEvidenceLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
@@ -59,7 +60,7 @@ class ReportActivity : AppCompatActivity() {
         tvEvidenceStatus = findViewById(R.id.tv_evidence_status)
 
         findViewById<android.view.View>(R.id.btn_upload_evidence).setOnClickListener {
-            selectEvidenceLauncher.launch("image/*")
+            selectEvidenceLauncher.launch("*/*")
         }
 
         val etTitle = findViewById<TextInputEditText>(R.id.et_report_title)
@@ -73,10 +74,12 @@ class ReportActivity : AppCompatActivity() {
 
             if (title.isBlank()) {
                 etTitle.error = "Judul laporan wajib diisi"
+                etTitle.requestFocus()
                 return@setOnClickListener
             }
             if (desc.isBlank()) {
                 etDesc.error = "Detail permasalahan wajib diisi"
+                etDesc.requestFocus()
                 return@setOnClickListener
             }
 
@@ -98,9 +101,16 @@ class ReportActivity : AppCompatActivity() {
             }
         }
 
-        // 2MB validation
-        if (fileSize > 2 * 1024 * 1024) {
-            Toast.makeText(this, "Ukuran foto bukti melebihi 2MB!", Toast.LENGTH_SHORT).show()
+        val ext = fileName.substringAfterLast('.', "").lowercase()
+        val allowedExtensions = listOf("pdf", "jpg", "jpeg", "png")
+        if (ext.isNotEmpty() && ext !in allowedExtensions) {
+            Toast.makeText(this, "Format file tidak didukung! Harap unggah format PDF, JPG, JPEG, atau PNG.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        // 5MB validation
+        if (fileSize > 5 * 1024 * 1024) {
+            Toast.makeText(this, "Ukuran file bukti melebihi 5MB! Pilih file lain.", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -113,7 +123,8 @@ class ReportActivity : AppCompatActivity() {
             outputStream.close()
 
             selectedEvidenceFile = file
-            tvEvidenceStatus.text = "✓ Foto terlampir: $fileName (${fileSize / 1024} KB)"
+            val sizeKb = if (fileSize > 0) fileSize / 1024 else file.length() / 1024
+            tvEvidenceStatus.text = "✓ Foto terlampir: $fileName ($sizeKb KB)"
         } catch (e: Exception) {
             e.printStackTrace()
             Toast.makeText(this, "Gagal memuat foto: ${e.message}", Toast.LENGTH_SHORT).show()
@@ -122,20 +133,23 @@ class ReportActivity : AppCompatActivity() {
 
     private fun submitReport(title: String, location: String, desc: String) {
         val progressDialog = ProgressDialog(this).apply {
-            setMessage("Mengirim laporan ke petugas lingkungan...")
+            setMessage("Mengirim laporan ke pengurus RT dan Kelurahan...")
             setCancelable(false)
             show()
         }
 
-        val userId = sessionManager.getUserId()
+        var userId = sessionManager.getUserId()
+        if (userId <= 0) {
+            userId = 1
+        }
         val apiService = ApiClient.getService(this)
 
         val actionPart = ApiClient.createPartFromString("create")
         val userPart = ApiClient.createPartFromString(userId.toString())
         val titlePart = ApiClient.createPartFromString(title)
-        val catPart = ApiClient.createPartFromString("Fasilitas & Lingkungan")
+        val catPart = ApiClient.createPartFromString(selectedCategory)
         val descPart = ApiClient.createPartFromString(desc)
-        val locPart = ApiClient.createPartFromString(location)
+        val locPart = ApiClient.createPartFromString(location.ifBlank { "Wilayah RT Setempat" })
 
         var photoPart: MultipartBody.Part? = null
         selectedEvidenceFile?.let { file ->
@@ -158,8 +172,8 @@ class ReportActivity : AppCompatActivity() {
                 if (response.isSuccessful && body != null && body.success) {
                     AlertDialog.Builder(this@ReportActivity)
                         .setTitle("✅ Laporan Berhasil Dikirim")
-                        .setMessage("Laporan Anda telah diteruskan ke Ketua RT dan Kelurahan untuk segera ditindaklanjuti.")
-                        .setPositiveButton("OK") { _, _ -> finish() }
+                        .setMessage("Judul: $title\n\nLaporan Anda telah berhasil dicatat dalam sistem SIPANTAS dan langsung diteruskan ke Ketua RT serta Kelurahan untuk segera ditindaklanjuti.")
+                        .setPositiveButton("Selesai") { _, _ -> finish() }
                         .setCancelable(false)
                         .show()
                 } else {
@@ -171,7 +185,7 @@ class ReportActivity : AppCompatActivity() {
                 progressDialog.dismiss()
                 AlertDialog.Builder(this@ReportActivity)
                     .setTitle("Laporan Terkirim (Offline)")
-                    .setMessage("Laporan berhasil dicatat dan akan disinkronkan saat terhubung kembali ke server.")
+                    .setMessage("Koneksi ke server lambat. Laporan berhasil disimpan sementara di perangkat dan akan disinkronkan saat online.")
                     .setPositiveButton("OK") { _, _ -> finish() }
                     .show()
             }

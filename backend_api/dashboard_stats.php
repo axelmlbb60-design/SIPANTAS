@@ -9,6 +9,8 @@ try {
     $counts = [
         'total' => 0,
         'menunggu_rt' => 0,
+        'menunggu_rw' => 0,
+        'menunggu_kelurahan' => 0,
         'menunggu_kecamatan' => 0,
         'selesai' => 0,
         'ditolak' => 0
@@ -19,7 +21,11 @@ try {
         $cnt = (int)$r['count'];
         $counts['total'] += $cnt;
         if ($st === 'menunggu_rt') $counts['menunggu_rt'] += $cnt;
-        elseif ($st === 'menunggu_kecamatan') $counts['menunggu_kecamatan'] += $cnt;
+        elseif ($st === 'menunggu_rw') $counts['menunggu_rw'] += $cnt;
+        elseif ($st === 'menunggu_kelurahan' || $st === 'menunggu_kecamatan') {
+            $counts['menunggu_kelurahan'] += $cnt;
+            $counts['menunggu_kecamatan'] += $cnt;
+        }
         elseif ($st === 'selesai') $counts['selesai'] += $cnt;
         elseif (strpos($st, 'ditolak') !== false) $counts['ditolak'] += $cnt;
     }

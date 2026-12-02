@@ -24,14 +24,51 @@ try {
             $stmt = $pdo->prepare("UPDATE users SET status_akun = 'proses_pindah', alamat_domisili = ?, updated_at = NOW() WHERE id = ?");
             $stmt->execute([$alamatTujuan, $userId]);
 
-            // Create Surat Keterangan Pindah Domisili automatically
+            // Handle dokumen pendukung (KTP/KK/Surat Alasan Pindah)
+            $dokumenPath = null;
+            $uploadDir = __DIR__ . '/uploads/dokumen/';
+            if (!is_dir($uploadDir)) {
+                @mkdir($uploadDir, 0777, true);
+            }
+
+            if (isset($_FILES['dokumen_pendukung']) && $_FILES['dokumen_pendukung']['error'] === UPLOAD_ERR_OK) {
+                $file = $_FILES['dokumen_pendukung'];
+                $maxSize = 5 * 1024 * 1024; // 5 MB
+                if ($file['size'] > $maxSize) {
+                    responseJson(false, "Ukuran dokumen pendukung pindah melebihi batas maksimal 5 MB!", null, 400);
+                }
+
+                $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+                $allowed = ['pdf', 'jpg', 'jpeg', 'png'];
+                if (!in_array($ext, $allowed)) {
+                    responseJson(false, "Format berkas tidak didukung! Harap unggah format PDF, JPG, JPEG, atau PNG.", null, 400);
+                }
+
+                $filename = 'pindah_' . $userId . '_' . time() . '.' . $ext;
+                if (move_uploaded_file($file['tmp_name'], $uploadDir . $filename)) {
+                    $dokumenPath = 'uploads/dokumen/' . $filename;
+                }
+            } elseif (!empty($_POST['dokumen_pendukung_base64'])) {
+                $b64 = $_POST['dokumen_pendukung_base64'];
+                if (strpos($b64, 'base64,') !== false) {
+                    $b64 = explode('base64,', $b64)[1];
+                }
+                $decoded = base64_decode($b64);
+                if ($decoded !== false) {
+                    $filename = 'pindah_' . $userId . '_' . time() . '.jpg';
+                    file_put_contents($uploadDir . $filename, $decoded);
+                    $dokumenPath = 'uploads/dokumen/' . $filename;
+                }
+            }
+
+            // Create Surat Keterangan Pindah Domisili automatically with optional dokumen_lampiran
             $stmtUser = $pdo->prepare("SELECT * FROM users WHERE id = ?");
             $stmtUser->execute([$userId]);
             $user = $stmtUser->fetch();
 
             $nomorSurat = 'SIP/' . date('Ym') . '/DOM/' . str_pad($userId, 4, '0', STR_PAD_LEFT);
-            $stmtSurat = $pdo->prepare("INSERT INTO pengajuan_surat (user_id, nomor_surat, jenis_surat, keperluan, tujuan_wilayah, status, created_at, updated_at) VALUES (?, ?, 'Surat Keterangan Pindah Domisili', ?, 'ktp_asli', 'menunggu_rt', NOW(), NOW())");
-            $stmtSurat->execute([$userId, $nomorSurat, "Pindah domisili ke: " . $alamatTujuan . ". Alasan: " . $alasanPindah]);
+            $stmtSurat = $pdo->prepare("INSERT INTO pengajuan_surat (user_id, nomor_surat, jenis_surat, keperluan, tujuan_wilayah, dokumen_lampiran, status, created_at, updated_at) VALUES (?, ?, 'Surat Keterangan Pindah Domisili', ?, 'ktp_asli', ?, 'menunggu_rt', NOW(), NOW())");
+            $stmtSurat->execute([$userId, $nomorSurat, "Pindah domisili ke: " . $alamatTujuan . ". Alasan: " . $alasanPindah, $dokumenPath]);
             $pengajuanId = $pdo->lastInsertId();
 
             // Audit log

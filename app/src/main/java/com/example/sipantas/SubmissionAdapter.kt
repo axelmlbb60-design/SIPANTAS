@@ -52,16 +52,28 @@ class SubmissionAdapter(
                     tvStatusBadge.text = "⏳ Menunggu TTD RT"
                     tvStatusBadge.setTextColor(ContextCompat.getColor(context, R.color.status_pending))
                 }
-                "disetujui_rt", "menunggu_kecamatan" -> {
-                    tvStatusBadge.text = "✍ Menunggu Kelurahan"
+                "menunggu_rw", "disetujui_rt" -> {
+                    tvStatusBadge.text = "✍ Menunggu TTD RW"
                     tvStatusBadge.setTextColor(ContextCompat.getColor(context, R.color.brand_primary))
+                }
+                "menunggu_kelurahan", "menunggu_kecamatan", "disetujui_rw" -> {
+                    tvStatusBadge.text = "🏛 Menunggu Kelurahan"
+                    tvStatusBadge.setTextColor(ContextCompat.getColor(context, R.color.status_info))
                 }
                 "selesai" -> {
                     tvStatusBadge.text = "✓ Selesai & Terverifikasi"
                     tvStatusBadge.setTextColor(ContextCompat.getColor(context, R.color.status_success))
                 }
-                "ditolak_rt", "ditolak_kecamatan" -> {
-                    tvStatusBadge.text = "✗ Ditolak"
+                "ditolak_rt" -> {
+                    tvStatusBadge.text = "✗ Ditolak RT"
+                    tvStatusBadge.setTextColor(ContextCompat.getColor(context, R.color.status_danger))
+                }
+                "ditolak_rw" -> {
+                    tvStatusBadge.text = "✗ Ditolak RW"
+                    tvStatusBadge.setTextColor(ContextCompat.getColor(context, R.color.status_danger))
+                }
+                "ditolak_kelurahan", "ditolak_kecamatan" -> {
+                    tvStatusBadge.text = "✗ Ditolak Kelurahan"
                     tvStatusBadge.setTextColor(ContextCompat.getColor(context, R.color.status_danger))
                 }
                 else -> {

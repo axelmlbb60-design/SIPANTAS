@@ -21,6 +21,32 @@ try {
         responseJson(false, "Pengguna tidak ditemukan!");
     }
 
+    // Handle Upload Dokumen Lampiran (Maksimal 5MB, format PDF, JPG, JPEG, PNG)
+    $dokumenPath = null;
+    if (isset($_FILES['dokumen_lampiran']) && $_FILES['dokumen_lampiran']['error'] === UPLOAD_ERR_OK) {
+        $file = $_FILES['dokumen_lampiran'];
+        $maxSize = 5 * 1024 * 1024; // 5 MB
+        if ($file['size'] > $maxSize) {
+            responseJson(false, "Ukuran dokumen lampiran melebihi batas maksimal 5 MB!");
+        }
+
+        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+        $allowed = ['pdf', 'jpg', 'jpeg', 'png'];
+        if (!in_array($ext, $allowed)) {
+            responseJson(false, "Format berkas tidak didukung! Harap unggah format PDF, JPG, JPEG, atau PNG.");
+        }
+
+        $uploadDir = __DIR__ . '/uploads/dokumen';
+        if (!is_dir($uploadDir)) {
+            mkdir($uploadDir, 0777, true);
+        }
+        $filename = 'dokumen_' . $user_id . '_' . time() . '.' . $ext;
+        $targetFile = $uploadDir . '/' . $filename;
+        if (move_uploaded_file($file['tmp_name'], $targetFile)) {
+            $dokumenPath = 'uploads/dokumen/' . $filename;
+        }
+    }
+
     // Generate nomor surat otomatis
     $prefix = "SRT";
     if (stripos($jenis_surat, "Domisili") !== false) $prefix = "SKD";
@@ -30,10 +56,10 @@ try {
 
     $nomor_surat = $prefix . "-" . date("ymd") . "-" . rand(100, 999);
 
-    $insert = "INSERT INTO pengajuan_surat (nomor_surat, user_id, jenis_surat, keperluan, tujuan_wilayah, status, created_at, updated_at) 
-               VALUES (?, ?, ?, ?, ?, 'menunggu_rt', NOW(), NOW())";
+    $insert = "INSERT INTO pengajuan_surat (nomor_surat, user_id, jenis_surat, keperluan, tujuan_wilayah, dokumen_lampiran, status, created_at, updated_at) 
+               VALUES (?, ?, ?, ?, ?, ?, 'menunggu_rt', NOW(), NOW())";
     $stmt = $pdo->prepare($insert);
-    $stmt->execute([$nomor_surat, $user_id, $jenis_surat, $keperluan, $tujuan_wilayah]);
+    $stmt->execute([$nomor_surat, $user_id, $jenis_surat, $keperluan, $tujuan_wilayah, $dokumenPath]);
     $pengajuan_id = $pdo->lastInsertId();
 
     // Catat Jejak Audit (Audit Trail)
@@ -42,22 +68,41 @@ try {
     $logStmt = $pdo->prepare($logSql);
     $logStmt->execute([$pengajuan_id, $user['nama_lengkap']]);
 
-    // Kirim Push Notification & In-App Alert ke Ketua RT / RW terkait
-    $rtStmt = $pdo->prepare("SELECT id FROM users WHERE role = 'rtrw' LIMIT 5");
-    $rtStmt->execute();
-    $rtList = $rtStmt->fetchAll();
+    // Kirim Push Notification & In-App Alert HANYA ke Ketua RT wilayah warga bersangkutan
+    $targetRt = null;
+    if (!empty($user['rt_id'])) {
+        $rtStmt = $pdo->prepare("
+            SELECT id, nama_lengkap 
+            FROM users 
+            WHERE role IN ('rt', 'rtrw') AND rt_id = ? AND (rw_id = ? OR rw_id IS NULL) 
+            LIMIT 1
+        ");
+        $rtStmt->execute([$user['rt_id'], $user['rw_id']]);
+        $targetRt = $rtStmt->fetch();
 
-    foreach ($rtList as $rt) {
-        $notifTitle = "📬 Permohonan Surat Baru Masuk!";
-        $notifBody = "Warga {$user['nama_lengkap']} baru saja mengajukan {$jenis_surat} ({$nomor_surat}). Menunggu verifikasi & tanda tangan digital Anda.";
-        createInAppNotification($pdo, $rt['id'], $notifTitle, $notifBody, 'pengajuan_baru', $pengajuan_id);
+        if (!$targetRt) {
+            $rtStmt = $pdo->prepare("SELECT id, nama_lengkap FROM users WHERE role IN ('rt', 'rtrw') AND rt_id = ? LIMIT 1");
+            $rtStmt->execute([$user['rt_id']]);
+            $targetRt = $rtStmt->fetch();
+        }
     }
+
+    // Jika Ketua RT wilayah bersangkutan ditemukan, kirim notifikasi khusus ke beliau saja
+    if ($targetRt) {
+        $notifTitle = "📬 Permohonan Surat Baru Masuk!";
+        $notifBody = "Warga {$user['nama_lengkap']} (RT Anda) baru saja mengajukan {$jenis_surat} ({$nomor_surat}). Menunggu verifikasi & tanda tangan digital Ketua RT.";
+        createInAppNotification($pdo, $targetRt['id'], $notifTitle, $notifBody, 'pengajuan_baru', $pengajuan_id);
+    }
+
+    // Beri konfirmasi notifikasi kepada warga pemohon
+    createInAppNotification($pdo, $user_id, "📬 Permohonan Surat Terkirim", "Permohonan {$jenis_surat} ({$nomor_surat}) berhasil diajukan dan sedang menunggu verifikasi Ketua RT wilayah Anda.", 'pengajuan_baru', $pengajuan_id);
 
     responseJson(true, "Permohonan $jenis_surat berhasil diajukan dengan nomor $nomor_surat!", [
         "id" => $pengajuan_id,
         "nomor_surat" => $nomor_surat,
         "status" => "menunggu_rt",
-        "tujuan_wilayah" => $tujuan_wilayah
+        "tujuan_wilayah" => $tujuan_wilayah,
+        "dokumen_lampiran" => $dokumenPath ? getBaseUrl() . '/' . $dokumenPath : null
     ]);
 
 } catch (PDOException $e) {

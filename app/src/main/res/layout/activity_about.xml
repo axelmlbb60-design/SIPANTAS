@@ -35,7 +35,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
-            android:text="Tentang Aplikasi"
+            android:text="Tentang Aplikasi SIPANTAS"
             android:textColor="@color/text_primary"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -82,29 +82,66 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:gravity="center"
-                    android:text="Sistem Informasi Pelayanan Cepat &amp; Akuntabel Terintegrasi"
+                    android:text="Sistem Pelayanan Administrasi Terpadu Antar Sektor"
                     android:textColor="@color/text_secondary"
                     android:textSize="13sp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:background="@drawable/bg_role_chip"
-                    android:paddingHorizontal="14dp"
-                    android:paddingVertical="4dp"
-                    android:text="Versi 1.0.0 (Build 2026)"
+                    android:layout_marginTop="2dp"
+                    android:gravity="center"
+                    android:text="Studi Kasus: Kelurahan Laikang, Kec. Biringkanaya, Kota Makassar"
                     android:textColor="@color/brand_primary"
                     android:textSize="12sp"
                     android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_role_chip"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="4dp"
+                    android:text="Versi 2.4.0 (Build 2026)"
+                    android:textColor="@color/brand_primary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- Section: Tentang Layanan -->
+            <!-- Section: Fitur Utama SIPANTAS -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:text="Deskripsi Layanan"
+                android:layout_marginTop="20dp"
+                android:text="Fitur Utama Sistem"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_rounded_card"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:lineSpacingExtra="3dp"
+                    android:text="• Pengajuan Surat Administrasi Mandiri (F4 &amp; PDF Resmi)\n• Tanda Tangan Digital &amp; Validasi Token QR Code Resmi\n• Pemisahan Peran Mandiri (Warga, Ketua RT, Ketua RW, Kelurahan)\n• Antrean Kunjungan Tatap Muka Real-Time per Loket\n• Pengaduan Warga Berbasis Lokasi &amp; Foto Penanganan\n• Dashboard Monitoring Web Terintegrasi Kelurahan"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12.5sp" />
+            </LinearLayout>
+
+            <!-- Section: Alur Pengajuan Berjenjang -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="Alur Pelayanan Surat Berjenjang"
                 android:textColor="@color/text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
@@ -121,17 +158,17 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:lineSpacingExtra="4dp"
-                    android:text="SIPANTAS dirancang untuk memudahkan warga dalam mengurus surat pengantar RT/RW, surat keterangan kelurahan, nomor antrean layanan tatap muka, serta penyampaian aspirasi dan aduan lingkungan secara transparan dan akuntabel."
+                    android:text="1. Warga mengajukan permohonan surat melalui aplikasi mobile dengan melampirkan berkas KTP/KK (maks. 5MB, PDF/JPG/PNG).\n2. Ketua RT memeriksa keabsahan warga dan membubuhkan tanda tangan digital.\n3. Ketua RW memvalidasi persetujuan RT dan membubuhkan tanda tangan digital.\n4. Petugas Kelurahan Laikang mengesahkan dokumen resmi berukuran standar F4 beserta Token &amp; QR Code Terverifikasi."
                     android:textColor="@color/text_secondary"
-                    android:textSize="13sp" />
+                    android:textSize="12sp" />
             </LinearLayout>
 
-            <!-- Section: Fitur Utama -->
+            <!-- Section: Tim Pengembang (RPP & Laporan Akhir) -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
-                android:text="Fitur Utama"
+                android:text="Tim Pengembang Mahasiswa PNUP"
                 android:textColor="@color/text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
@@ -147,35 +184,10 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="• Pengajuan Surat Administrasi Mandiri\n• Pelacakan Status Berkas Real-Time\n• Pemesanan Nomor Antrean Loket Kelurahan\n• Pengaduan Warga Berbasis Foto &amp; Lokasi\n• Notifikasi Verifikasi dari RT/RW &amp; Petugas"
+                    android:lineSpacingExtra="3dp"
+                    android:text="Program Studi Teknik Komputer dan Jaringan\nJurusan Teknik Elektro — Politeknik Negeri Ujung Pandang (2026)\n\n• Axel Zhaesar Tandibua (47124010) — Ketua Tim\n• Adriansa Mowemba (47124008) — Anggota\n• Khusnul Imratussaliha (47124014) — Anggota\n\nDosen Pengampu:\nPulung Hendro Prastyo, S.S.T., M.Eng."
                     android:textColor="@color/text_secondary"
-                    android:textSize="13sp" />
-            </LinearLayout>
-
-            <!-- Section: Kontak & Dukungan -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:text="Pusat Bantuan &amp; Kontak"
-                android:textColor="@color/text_primary"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/bg_rounded_card"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Email: bantuan@sipantas.kelurahan.id\nCall Center: (021) 555-0199\nJam Operasional: Senin - Jumat (08.00 - 15.30 WIB)"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="13sp" />
+                    android:textSize="12.5sp" />
             </LinearLayout>
 
             <!-- Footer Copyright -->
@@ -185,7 +197,7 @@
                 android:layout_marginTop="24dp"
                 android:layout_marginBottom="16dp"
                 android:gravity="center"
-                android:text="© 2026 SIPANTAS · Hak Cipta Dilindungi Undang-Undang"
+                android:text="© 2026 SIPANTAS Kelurahan Laikang · All Rights Reserved"
                 android:textColor="@color/text_muted"
                 android:textSize="12sp" />
 

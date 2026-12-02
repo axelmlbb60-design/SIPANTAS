@@ -294,8 +294,15 @@ class ApplyLetterActivity : AppCompatActivity() {
             }
         }
 
-        if (fileSize > 2 * 1024 * 1024) {
-            Toast.makeText(this, "Ukuran file melebihi 2MB! Pilih file lain.", Toast.LENGTH_SHORT).show()
+        val ext = fileName.substringAfterLast('.', "").lowercase()
+        val allowedExtensions = listOf("pdf", "jpg", "jpeg", "png")
+        if (ext.isNotEmpty() && ext !in allowedExtensions) {
+            Toast.makeText(this, "Format file tidak didukung! Harap unggah format PDF, JPG, JPEG, atau PNG.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        if (fileSize > 5 * 1024 * 1024) {
+            Toast.makeText(this, "Ukuran file melebihi 5MB! Pilih file lain.", Toast.LENGTH_SHORT).show()
             return
         }
 

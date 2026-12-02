@@ -1,0 +1,40 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <!-- Shield Outer -->
+    <path
+        android:fillColor="#1B3A57"
+        android:pathData="M32,4 C48,4 54,12 54,26 C54,44 32,60 32,60 C32,60 10,44 10,26 C10,12 16,4 32,4 Z" />
+    <!-- Shield Inner Border -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M32,7 C45,7 51,14 51,26 C51,41 32,56 32,56 C32,56 13,41 13,26 C13,14 19,7 32,7 Z" />
+    <path
+        android:fillColor="#1B3A57"
+        android:pathData="M32,9 C43,9 49,15 49,26 C49,39 32,53 32,53 C32,53 15,39 15,26 C15,15 21,9 32,9 Z" />
+    <!-- Star at top -->
+    <path
+        android:fillColor="#FFD700"
+        android:pathData="M32,12 L33.8,16.5 L38.5,16.8 L34.8,19.8 L36,24.5 L32,21.8 L28,24.5 L29.2,19.8 L25.5,16.8 L30.2,16.5 Z" />
+    <!-- Phinisi Boat Silhouette -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M22,38 L42,38 C42,38 40,44 32,44 C24,44 22,38 22,38 Z" />
+    <!-- Masts and Sails -->
+    <path
+        android:fillColor="#FFD700"
+        android:pathData="M31,23 L33,23 L33,37 L31,37 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M33,25 L41,34 L33,34 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M31,27 L23,34 L31,34 Z" />
+    <!-- Wave lines -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.5"
+        android:pathData="M18,47 C24,45 28,49 32,47 C36,45 40,49 46,47" />
+</vector>

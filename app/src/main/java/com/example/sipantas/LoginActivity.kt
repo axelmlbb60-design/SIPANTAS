@@ -45,6 +45,32 @@ class LoginActivity : AppCompatActivity() {
         val tvRoleChip = findViewById<TextView>(R.id.tv_role_chip)
         tvRoleChip.text = "Masuk sebagai $currentRole  ·  Ganti peran"
 
+        val tvIdentifierLabel = findViewById<TextView>(R.id.tv_identifier_label)
+        val etIdentifier = findViewById<TextInputEditText>(R.id.et_identifier)
+        val tvRegisterLink = findViewById<TextView>(R.id.tv_register_link)
+
+        // Penyesuaian label, hint, inputType, dan link pendaftaran berdasarkan peran
+        val roleNormalized = currentRole.lowercase()
+        val isUsernameOnly = roleNormalized.contains("admin") || roleNormalized.contains("kelurahan")
+        val isRtRw = roleNormalized.contains("rt") || roleNormalized.contains("rw")
+
+        if (isUsernameOnly) {
+            tvIdentifierLabel.text = "Username"
+            etIdentifier.hint = if (roleNormalized.contains("admin")) "Masukkan username admin" else "Masukkan username petugas kelurahan"
+            etIdentifier.inputType = android.text.InputType.TYPE_CLASS_TEXT
+            tvRegisterLink.visibility = android.view.View.GONE
+        } else if (isRtRw) {
+            tvIdentifierLabel.text = "Username / NIK"
+            etIdentifier.hint = "Masukkan username atau NIK"
+            etIdentifier.inputType = android.text.InputType.TYPE_CLASS_TEXT
+            tvRegisterLink.visibility = android.view.View.GONE
+        } else {
+            tvIdentifierLabel.text = "Nomor NIK"
+            etIdentifier.hint = "Masukkan 16 digit NIK"
+            etIdentifier.inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            tvRegisterLink.visibility = android.view.View.VISIBLE
+        }
+
         tvRoleChip.setOnClickListener {
             val intent = Intent(this, RoleSelectionActivity::class.java)
             startActivity(intent)
@@ -69,7 +95,7 @@ class LoginActivity : AppCompatActivity() {
             navigateBack()
         }
 
-        findViewById<TextView>(R.id.tv_register_link).setOnClickListener {
+        tvRegisterLink.setOnClickListener {
             val intent = Intent(this, RegisterActivity::class.java)
             startActivity(intent)
         }
@@ -83,7 +109,6 @@ class LoginActivity : AppCompatActivity() {
             true
         }
 
-        val etIdentifier = findViewById<TextInputEditText>(R.id.et_identifier)
         val etPassword = findViewById<TextInputEditText>(R.id.et_password)
 
         // Form login kosong secara default
@@ -95,7 +120,11 @@ class LoginActivity : AppCompatActivity() {
             val password = etPassword.text?.toString()?.trim() ?: ""
 
             if (identifier.isBlank()) {
-                etIdentifier.error = "NIK / Nomor Pegawai wajib diisi"
+                etIdentifier.error = when {
+                    isUsernameOnly -> "Username wajib diisi"
+                    isRtRw -> "Username atau NIK wajib diisi"
+                    else -> "Nomor NIK wajib diisi"
+                }
                 return@setOnClickListener
             }
             if (password.isBlank()) {
@@ -125,6 +154,24 @@ class LoginActivity : AppCompatActivity() {
 
                 if (response.isSuccessful && body != null && body.success && body.data != null) {
                     val user = body.data
+
+                    // Validasi: Warga yang berstatus 'menunggu_verifikasi' belum bisa masuk ke aplikasi
+                    if (user.role.equals("warga", ignoreCase = true) && user.statusAkun.equals("menunggu_verifikasi", ignoreCase = true)) {
+                        showErrorDialog(
+                            "Akun Menunggu Verifikasi RT",
+                            "Akun Anda belum dapat masuk ke aplikasi SIPANTAS karena masih dalam proses verifikasi oleh Ketua RT setempat. Silakan tunggu hingga Ketua RT menyetujui akun Anda."
+                        )
+                        return
+                    }
+
+                    if (user.role.equals("warga", ignoreCase = true) && user.statusAkun.equals("ditolak", ignoreCase = true)) {
+                        showErrorDialog(
+                            "Pendaftaran Akun Ditolak",
+                            "Pendaftaran akun Anda ditolak oleh Ketua RT setempat. Harap hubungi pengurus RT/RW untuk konfirmasi dokumen."
+                        )
+                        return
+                    }
+
                     sessionManager.saveUserSession(user)
 
                     Toast.makeText(this@LoginActivity, "Selamat datang, ${user.namaLengkap}!", Toast.LENGTH_SHORT).show()
@@ -176,7 +223,7 @@ class LoginActivity : AppCompatActivity() {
 
         AlertDialog.Builder(this)
             .setTitle("Pengaturan REST API Server")
-            .setMessage("Pilih atau ketik Base URL server SIPANTAS:\n• HP Fisik (Wi-Fi): http://192.168.1.38/api_sipantas/\n• Emulator Android Studio: http://10.0.2.2/api_sipantas/")
+            .setMessage("Pilih atau ketik Base URL server SIPANTAS:\n• HP Fisik (Wi-Fi): http://192.168.1.6/api_sipantas/\n• Emulator Android Studio: http://10.0.2.2/api_sipantas/")
             .setView(input)
             .setPositiveButton("Simpan") { _, _ ->
                 val newUrl = input.text.toString().trim()

@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="14dp"
+    android:background="@drawable/bg_rounded_card"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <!-- Header Item -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tv_kategori_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_role_chip"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="3dp"
+            android:text="Infrastruktur"
+            android:textColor="@color/brand_primary"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tv_tanggal_laporan"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:text="24 Nov 2026, 10:15"
+            android:textColor="@color/text_secondary"
+            android:textSize="11.5sp" />
+
+        <TextView
+            android:id="@+id/tv_status_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_status_badge"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="3dp"
+            android:text="Perlu Aksi"
+            android:textColor="@color/status_pending"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Judul & Pelapor -->
+    <TextView
+        android:id="@+id/tv_judul_laporan"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="Saluran Air Tersumbat di Depan Pos RT 01"
+        android:textColor="@color/text_primary"
+        android:textSize="15sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/tv_pelapor_info"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:text="Pelapor: Budi Santoso (RT 01 / RW 03)"
+        android:textColor="@color/text_secondary"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/tv_lokasi_laporan"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:text="📍 Lokasi: Jl. Perintis Kemerdekaan Lr. 9"
+        android:textColor="@color/brand_primary"
+        android:textSize="12sp" />
+
+    <!-- Deskripsi Masalah -->
+    <TextView
+        android:id="@+id/tv_deskripsi_laporan"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:background="#F8FAFC"
+        android:lineSpacingExtra="2dp"
+        android:padding="10dp"
+        android:text="Saluran air tersumbat material sampah sehingga air meluap ke jalan saat hujan deras."
+        android:textColor="@color/text_primary"
+        android:textSize="12.5sp" />
+
+    <!-- Dokumen / Foto Bukti Warga -->
+    <LinearLayout
+        android:id="@+id/container_bukti_warga"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tv_btn_lihat_foto_bukti"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_role_card"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="6dp"
+            android:text="📷 Lihat Foto Bukti Warga"
+            android:textColor="@color/brand_primary"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Hasil Penanganan Selesai (Jika ada) -->
+    <LinearLayout
+        android:id="@+id/container_hasil_penanganan"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:background="#ECFDF5"
+        android:orientation="vertical"
+        android:padding="12dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="✅ Penanganan Selesai:"
+            android:textColor="#059669"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tv_catatan_penanganan"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="Kerja bakti bersama warga RT telah selesai membersihkan saluran air."
+            android:textColor="#065F46"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/tv_btn_lihat_foto_penanganan"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_role_card"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="4dp"
+            android:text="📸 Lihat Foto Penanganan Petugas"
+            android:textColor="@color/brand_primary"
+            android:textSize="11.5sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Tombol Tindak Lanjuti / Selesaikan -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_action_tindak_lanjuti"
+        android:layout_width="match_parent"
+        android:layout_height="42dp"
+        android:layout_marginTop="12dp"
+        android:backgroundTint="@color/brand_primary"
+        android:text="Tindak Lanjuti &amp; Kirim Foto Penanganan"
+        android:textColor="@color/white"
+        android:textSize="12.5sp"
+        android:textStyle="bold"
+        app:cornerRadius="8dp" />
+
+</LinearLayout>

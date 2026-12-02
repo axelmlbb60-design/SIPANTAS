@@ -165,14 +165,19 @@ class NotificationActivity : AppCompatActivity() {
             .setMessage("${item.pesan}\n\nWaktu: ${item.waktuLalu ?: "Terkini"}")
             .setPositiveButton("Tutup", null)
 
+        val userRole = sessionManager.getRole().lowercase()
         when (item.tipe?.lowercase()) {
-            "surat" -> {
-                detailDialog.setNeutralButton("Buka Detail Surat") { _, _ ->
-                    val intent = Intent(this, LetterDetailActivity::class.java).apply {
-                        putExtra("EXTRA_PENGAJUAN_ID", item.dataId ?: 1)
-                        putExtra("EXTRA_SERVICE_NAME", item.judul)
+            "surat", "pengajuan_baru", "pengajuan_disetujui", "pengajuan_selesai" -> {
+                detailDialog.setNeutralButton("Buka Pengajuan Surat") { _, _ ->
+                    if (userRole in listOf("rt", "rw", "rtrw", "kelurahan", "kecamatan", "petugas kelurahan")) {
+                        startActivity(Intent(this, ServiceListActivity::class.java))
+                    } else {
+                        val intent = Intent(this, LetterDetailActivity::class.java).apply {
+                            putExtra("EXTRA_PENGAJUAN_ID", item.dataId ?: 1)
+                            putExtra("EXTRA_SERVICE_NAME", item.judul)
+                        }
+                        startActivity(intent)
                     }
-                    startActivity(intent)
                 }
             }
             "antrean" -> {

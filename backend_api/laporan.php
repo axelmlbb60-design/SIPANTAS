@@ -7,6 +7,8 @@ try {
     if ($method === 'GET') {
         $userId = isset($_GET['user_id']) ? (int)$_GET['user_id'] : 0;
         $status = isset($_GET['status']) ? trim($_GET['status']) : '';
+        $rtId = isset($_GET['rt_id']) ? (int)$_GET['rt_id'] : 0;
+        $rwId = isset($_GET['rw_id']) ? (int)$_GET['rw_id'] : 0;
 
         $where = [];
         $params = [];
@@ -14,6 +16,16 @@ try {
         if ($userId > 0) {
             $where[] = "l.user_id = ?";
             $params[] = $userId;
+        }
+
+        if ($rtId > 0) {
+            $where[] = "u.rt_id = ?";
+            $params[] = $rtId;
+        }
+
+        if ($rwId > 0) {
+            $where[] = "u.rw_id = ?";
+            $params[] = $rwId;
         }
 
         if (!empty($status)) {
@@ -27,7 +39,9 @@ try {
                     l.*,
                     u.nama_lengkap,
                     u.nik,
-                    u.no_hp
+                    u.no_hp,
+                    u.rt_id,
+                    u.rw_id
                 FROM laporan_warga l
                 LEFT JOIN users u ON l.user_id = u.id
                 $whereSql
@@ -40,6 +54,9 @@ try {
         foreach ($laporan as &$item) {
             if (!empty($item['foto_bukti'])) {
                 $item['foto_bukti_url'] = getBaseUrl() . '/' . $item['foto_bukti'];
+            }
+            if (!empty($item['foto_penanganan'])) {
+                $item['foto_penanganan_url'] = getBaseUrl() . '/' . $item['foto_penanganan'];
             }
         }
 
@@ -62,15 +79,15 @@ try {
             $fotoBuktiPath = null;
             if (isset($_FILES['foto_bukti']) && $_FILES['foto_bukti']['error'] === UPLOAD_ERR_OK) {
                 $file = $_FILES['foto_bukti'];
-                $maxSize = 2 * 1024 * 1024; // 2 MB
+                $maxSize = 5 * 1024 * 1024; // 5 MB
                 if ($file['size'] > $maxSize) {
-                    responseJson(false, "Ukuran foto bukti melebihi batas maksimal 2MB", null, 400);
+                    responseJson(false, "Ukuran file berkas bukti melebihi batas maksimal 5MB", null, 400);
                 }
 
                 $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-                $allowed = ['jpg', 'jpeg', 'png'];
+                $allowed = ['pdf', 'jpg', 'jpeg', 'png'];
                 if (!in_array($ext, $allowed)) {
-                    responseJson(false, "Format foto bukti tidak didukung (harus JPG atau PNG)", null, 400);
+                    responseJson(false, "Format berkas tidak didukung (harus PDF, JPG, JPEG, atau PNG)", null, 400);
                 }
 
                 $uploadDir = __DIR__ . '/uploads/laporan';
@@ -97,19 +114,64 @@ try {
                 'foto_bukti' => $fotoBuktiPath ? getBaseUrl() . '/' . $fotoBuktiPath : null
             ], 201);
 
-        } elseif ($action === 'update_status') {
+        } elseif ($action === 'update_status' || $action === 'selesai_penanganan') {
             $id = isset($_POST['id']) ? (int)$_POST['id'] : 0;
-            $status = isset($_POST['status']) ? trim($_POST['status']) : '';
-            $tanggapan = isset($_POST['tanggapan']) ? trim($_POST['tanggapan']) : '';
+            $status = isset($_POST['status']) ? trim($_POST['status']) : 'selesai';
+            $tanggapan = isset($_POST['tanggapan']) ? trim($_POST['tanggapan']) : (isset($_POST['catatan_penanganan']) ? trim($_POST['catatan_penanganan']) : '');
 
             if ($id <= 0 || empty($status)) {
                 responseJson(false, "ID laporan dan status wajib diisi", null, 400);
             }
 
-            $stmt = $pdo->prepare("UPDATE laporan_warga SET status = ?, tanggapan_petugas = ?, updated_at = NOW() WHERE id = ?");
-            $stmt->execute([$status, $tanggapan, $id]);
+            // Handle Foto Penanganan oleh RT / RW (Maksimal 5MB, format PDF, JPG, JPEG, PNG)
+            $fotoPenangananPath = null;
+            $uploadDir = __DIR__ . '/uploads/laporan';
+            if (!is_dir($uploadDir)) {
+                mkdir($uploadDir, 0777, true);
+            }
 
-            responseJson(true, "Tanggapan dan status laporan berhasil diperbarui");
+            if (isset($_FILES['foto_penanganan']) && $_FILES['foto_penanganan']['error'] === UPLOAD_ERR_OK) {
+                $file = $_FILES['foto_penanganan'];
+                $maxSize = 5 * 1024 * 1024; // 5 MB
+                if ($file['size'] > $maxSize) {
+                    responseJson(false, "Ukuran file bukti penanganan melebihi 5MB", null, 400);
+                }
+                $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+                $allowed = ['pdf', 'jpg', 'jpeg', 'png'];
+                if (!in_array($ext, $allowed)) {
+                    responseJson(false, "Format berkas penanganan tidak didukung (harus PDF, JPG, JPEG, atau PNG)", null, 400);
+                }
+                $filename = 'penanganan_' . $id . '_' . time() . '.' . $ext;
+                if (move_uploaded_file($file['tmp_name'], $uploadDir . '/' . $filename)) {
+                    $fotoPenangananPath = 'uploads/laporan/' . $filename;
+                }
+            } elseif (!empty($_POST['foto_penanganan_base64'])) {
+                $b64 = $_POST['foto_penanganan_base64'];
+                if (strpos($b64, 'base64,') !== false) {
+                    $b64 = explode('base64,', $b64)[1];
+                }
+                $decoded = base64_decode($b64);
+                if ($decoded !== false) {
+                    $filename = 'penanganan_' . $id . '_' . time() . '.jpg';
+                    file_put_contents($uploadDir . '/' . $filename, $decoded);
+                    $fotoPenangananPath = 'uploads/laporan/' . $filename;
+                }
+            }
+
+            if ($fotoPenangananPath) {
+                $stmt = $pdo->prepare("UPDATE laporan_warga SET status = ?, tanggapan_petugas = ?, foto_penanganan = ?, tanggal_penanganan = NOW(), updated_at = NOW() WHERE id = ?");
+                $stmt->execute([$status, $tanggapan, $fotoPenangananPath, $id]);
+            } else {
+                $stmt = $pdo->prepare("UPDATE laporan_warga SET status = ?, tanggapan_petugas = ?, updated_at = NOW() WHERE id = ?");
+                $stmt->execute([$status, $tanggapan, $id]);
+            }
+
+            responseJson(true, "Laporan penanganan warga berhasil diperbarui!", [
+                'id' => $id,
+                'status' => $status,
+                'tanggapan' => $tanggapan,
+                'foto_penanganan' => $fotoPenangananPath ? getBaseUrl() . '/' . $fotoPenangananPath : null
+            ]);
 
         } elseif ($action === 'delete') {
             $id = isset($_POST['id']) ? (int)$_POST['id'] : 0;
