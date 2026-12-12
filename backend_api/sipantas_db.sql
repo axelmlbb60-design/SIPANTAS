@@ -7,8 +7,24 @@ USE `sipantas_db`;
 
 SET FOREIGN_KEY_CHECKS = 0;
 
--- 1. wilayah_kecamatan
+-- Drop child tables first (reverse foreign-key order) so import never fails (#1451)
+DROP TABLE IF EXISTS `otp_verifikasi`;
+DROP TABLE IF EXISTS `data_penduduk`;
+DROP TABLE IF EXISTS `data_warga_kk`;
+DROP TABLE IF EXISTS `audit_log`;
+DROP TABLE IF EXISTS `notifications`;
+DROP TABLE IF EXISTS `notifikasi`;
+DROP TABLE IF EXISTS `laporan_warga`;
+DROP TABLE IF EXISTS `antrean_layanan`;
+DROP TABLE IF EXISTS `pengajuan_surat`;
+DROP TABLE IF EXISTS `users`;
+DROP TABLE IF EXISTS `wilayah_rt`;
+DROP TABLE IF EXISTS `wilayah_rw`;
+DROP TABLE IF EXISTS `wilayah_kelurahan`;
 DROP TABLE IF EXISTS `wilayah_kecamatan`;
+
+
+-- 1. wilayah_kecamatan
 CREATE TABLE `wilayah_kecamatan` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `nama` varchar(50) NOT NULL,
@@ -18,7 +34,6 @@ CREATE TABLE `wilayah_kecamatan` (
 INSERT INTO `wilayah_kecamatan` VALUES (1,'Biringkanaya');
 
 -- 2. wilayah_kelurahan
-DROP TABLE IF EXISTS `wilayah_kelurahan`;
 CREATE TABLE `wilayah_kelurahan` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `kecamatan_id` int(11) NOT NULL,
@@ -31,7 +46,6 @@ CREATE TABLE `wilayah_kelurahan` (
 INSERT INTO `wilayah_kelurahan` VALUES (1,1,'Laikang');
 
 -- 3. wilayah_rw
-DROP TABLE IF EXISTS `wilayah_rw`;
 CREATE TABLE `wilayah_rw` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `kelurahan_id` int(11) NOT NULL,
@@ -47,7 +61,6 @@ INSERT INTO `wilayah_rw` VALUES
 (3,1,'03');
 
 -- 4. wilayah_rt
-DROP TABLE IF EXISTS `wilayah_rt`;
 CREATE TABLE `wilayah_rt` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `rw_id` int(11) NOT NULL,
@@ -63,7 +76,6 @@ INSERT INTO `wilayah_rt` VALUES
 (7,3,'01'),(8,3,'02'),(9,3,'03');
 
 -- 5. users
-DROP TABLE IF EXISTS `users`;
 CREATE TABLE `users` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `nik` varchar(16) NOT NULL,
@@ -124,7 +136,6 @@ INSERT INTO `users` (`id`, `nik`, `username`, `no_kk`, `nama_lengkap`, `jenis_ke
 (9, '7371010202020003', 'rt_02', '7371012345670009', 'Hendra Wijaya (Ketua RT 02)', 'Laki-laki', 'Makassar', '1982-09-20', '082155566699', 'Islam', 'S1 / Sarjana', 'Kawin', 'Ketua RT 02', NULL, 'rt02@laikang.id', 'SK.RT.02.2024', NULL, '$2y$10$R45EZpnKwj1rkT14n3druueJxUrT8kKWmctLFb/OJSnF7LAEKuyvG', 'rt', 1, 1, 3, 8, 'aktif', 'tetap', 'Jl. Poros Laikang RT 02 / RW 03', 'Jl. Poros Laikang RT 02 / RW 03', 'uploads/ktp/ktp_default.jpg', NULL, NOW(), NOW(), NULL);
 
 -- 6. pengajuan_surat
-DROP TABLE IF EXISTS `pengajuan_surat`;
 CREATE TABLE `pengajuan_surat` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `nomor_surat` varchar(50) DEFAULT NULL,
@@ -168,7 +179,6 @@ INSERT INTO `pengajuan_surat` (`id`, `nomor_surat`, `user_id`, `jenis_surat`, `k
 (6,'SP-261124-490',8,'Surat Pengantar RT / RW','Pendaftaran kepesertaan BPJS Kesehatan','uploads/dokumen/berkas_pendukung_sample.jpg','ktp_asli','menunggu_rw',NULL,NULL,NULL,NULL,'uploads/signatures/sample_rt.png',NULL,NULL,NULL,NULL,'2026-11-24 04:27:33','2026-11-24 05:08:22');
 
 -- 7. antrean_layanan
-DROP TABLE IF EXISTS `antrean_layanan`;
 CREATE TABLE `antrean_layanan` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `nomor_tiket` varchar(20) NOT NULL,
@@ -191,7 +201,6 @@ INSERT INTO `antrean_layanan` VALUES
 (3,'B-001',6,'Loket 2 · Konsultasi Kependudukan','2026-11-25','10.00 – 11.30 WITA',NULL,'menunggu','2026-11-24 05:04:28');
 
 -- 8. laporan_warga
-DROP TABLE IF EXISTS `laporan_warga`;
 CREATE TABLE `laporan_warga` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_id` int(11) NOT NULL,
@@ -218,7 +227,6 @@ INSERT INTO `laporan_warga` VALUES
 (2,8,'Saluran Drainase Tersumbat Sampah Daun','Saluran air di depan lorong 9 tersumbat dedaunan lebat dan butuh pembersihan kerja bakti.','kebersihan','Jl. Perintis Kemerdekaan Lr. 9 RT 01','uploads/laporan/drainase_tersumbat.jpg','uploads/laporan/drainase_tersumbat.jpg','menunggu',NULL,NULL,NULL,NULL,'2026-11-24 04:40:00','2026-11-24 04:40:00');
 
 -- 9. notifikasi
-DROP TABLE IF EXISTS `notifikasi`;
 CREATE TABLE `notifikasi` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_id` int(11) NOT NULL,
@@ -241,7 +249,6 @@ INSERT INTO `notifikasi` VALUES
 (4,1,'Jadwal Pengambilan Dokumen','Surat Pengantar Anda telah selesai. Silakan datang ke kantor kelurahan sesuai jadwal.','surat',2,2,1,NOW());
 
 -- 9b. notifications (Compatibility table)
-DROP TABLE IF EXISTS `notifications`;
 CREATE TABLE `notifications` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_id` int(11) NOT NULL,
@@ -255,7 +262,6 @@ CREATE TABLE `notifications` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 10. audit_log
-DROP TABLE IF EXISTS `audit_log`;
 CREATE TABLE `audit_log` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `pengajuan_id` int(11) DEFAULT 0,
@@ -280,7 +286,6 @@ INSERT INTO `audit_log` VALUES
 (9, 5, 'APPROVED_KELURAHAN', 'Drs. H. Mulyadi (Kelurahan Laikang)', 'kelurahan', 'Surat telah disahkan secara resmi oleh Kelurahan Laikang.', '2026-11-24 11:53:20');
 
 -- 11. data_warga_kk (Master Database Kependudukan Kartu Keluarga Kelurahan Laikang)
-DROP TABLE IF EXISTS `data_warga_kk`;
 CREATE TABLE `data_warga_kk` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `no_kk` varchar(16) NOT NULL,
@@ -325,7 +330,6 @@ VALUES
 (10, '7371012345670007', '7371010101010007', 'Hendra Kurniawan', 'Laki-laki', 'Makassar', '1985-09-15', 'Islam', 'S2 / Magister Manajemen', 'Dosen / Pengajar', 'Kawin', 'Kepala Keluarga', 'WNI', 'Jl. Poros Laikang Blok A No. 1', '01', '03', 'Laikang', 'Biringkanaya', 'Kurniawan Basri', 'Siti Maryati');
 
 -- 12. data_penduduk (Tabel data penduduk fallback & kompatibilitas query lama)
-DROP TABLE IF EXISTS `data_penduduk`;
 CREATE TABLE `data_penduduk` (
   `nik` varchar(16) NOT NULL,
   `no_kk` varchar(16) DEFAULT '7371012345670001',
@@ -351,7 +355,6 @@ SELECT nik, no_kk, nama_lengkap, CASE WHEN jenis_kelamin = 'Perempuan' THEN 'P' 
 FROM data_warga_kk;
 
 -- 13. otp_verifikasi
-DROP TABLE IF EXISTS `otp_verifikasi`;
 CREATE TABLE `otp_verifikasi` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `no_hp` varchar(20) NOT NULL,

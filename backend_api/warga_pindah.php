@@ -109,12 +109,28 @@ try {
             $nomorSurat = 'PINDAH-' . date('ymd') . '-' . str_pad($userId, 3, '0', STR_PAD_LEFT) . '-' . strtoupper(substr(bin2hex(random_bytes(2)), 0, 4));
             $keperluanText = "Pindah domisili ke: {$alamatTujuan}" . ($alasanPindah !== '' ? ". Alasan: {$alasanPindah}" : "");
 
+            // Snapshot origin RT/RW & address at submission time
+            $asalRtNomor = null;
+            $asalRwNomor = null;
+            if (!empty($user['rt_id'])) {
+                $qAsalRt = $pdo->prepare("SELECT nomor_rt FROM wilayah_rt WHERE id = ? LIMIT 1");
+                $qAsalRt->execute([$user['rt_id']]);
+                $asalRtNomor = $qAsalRt->fetchColumn() ?: null;
+            }
+            if (!empty($user['rw_id'])) {
+                $qAsalRw = $pdo->prepare("SELECT nomor_rw FROM wilayah_rw WHERE id = ? LIMIT 1");
+                $qAsalRw->execute([$user['rw_id']]);
+                $asalRwNomor = $qAsalRw->fetchColumn() ?: null;
+            }
+            $asalAlamat = $user['alamat_domisili'] ?: ($user['alamat_ktp'] ?: null);
+
             $stmtSurat = $pdo->prepare("
                 INSERT INTO pengajuan_surat
                 (user_id, nomor_surat, jenis_surat, keperluan, tujuan_wilayah,
                  pindah_alamat_jalan, pindah_rt, pindah_rw, pindah_kelurahan, pindah_kecamatan, pindah_kota, pindah_provinsi, pindah_alasan,
+                 asal_alamat, asal_rt, asal_rw, asal_rt_id, asal_rw_id,
                  dokumen_lampiran, status, created_at, updated_at)
-                VALUES (?, ?, 'Surat Keterangan Pindah Domisili', ?, 'ktp_asli', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'menunggu_rt', NOW(), NOW())
+                VALUES (?, ?, 'Surat Keterangan Pindah Domisili', ?, 'ktp_asli', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'menunggu_rt', NOW(), NOW())
             ");
             $stmtSurat->execute([
                 $userId,
@@ -128,6 +144,11 @@ try {
                 $kotaTujuan ?: null,
                 $provTujuan ?: null,
                 $alasanPindah ?: null,
+                $asalAlamat,
+                $asalRtNomor,
+                $asalRwNomor,
+                $user['rt_id'] ?: null,
+                $user['rw_id'] ?: null,
                 $dokumenPath
             ]);
             $pengajuanId = (int)$pdo->lastInsertId();

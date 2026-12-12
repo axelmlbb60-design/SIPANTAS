@@ -65,17 +65,31 @@ try {
     if (empty($pengajuan['nama_kecamatan']) || strtolower($pengajuan['nama_kecamatan']) === 'tamalanrea') {
         $pengajuan['nama_kecamatan'] = 'Kecamatan Biringkanaya';
     }
-    if (empty($pengajuan['nomor_rt'])) $pengajuan['nomor_rt'] = '01';
-    if (empty($pengajuan['nomor_rw'])) $pengajuan['nomor_rw'] = '03';
+    if (!empty($pengajuan['asal_rt'])) {
+        $pengajuan['nomor_rt'] = $pengajuan['asal_rt'];
+    } elseif (empty($pengajuan['nomor_rt'])) {
+        $pengajuan['nomor_rt'] = '01';
+    }
+    if (!empty($pengajuan['asal_rw'])) {
+        $pengajuan['nomor_rw'] = $pengajuan['asal_rw'];
+    } elseif (empty($pengajuan['nomor_rw'])) {
+        $pengajuan['nomor_rw'] = '03';
+    }
+    if (!empty($pengajuan['asal_alamat'])) {
+        $pengajuan['alamat_domisili'] = $pengajuan['asal_alamat'];
+    }
 
-    // Retrieve officer names for RT and RW (tanpa label jabatan di belakang nama)
+    $signerRtId = !empty($pengajuan['asal_rt_id']) ? $pengajuan['asal_rt_id'] : $pengajuan['rt_id'];
+    $signerRwId = !empty($pengajuan['asal_rw_id']) ? $pengajuan['asal_rw_id'] : $pengajuan['rw_id'];
+
+    // Retrieve officer names for RT and RW (tanpa label jabatan di belakang nama; untuk Pindah Domisili gunakan RT/RW asal)
     $rtStmt = $pdo->prepare("SELECT nama_lengkap FROM users WHERE (role = 'rt' OR role = 'rtrw') AND rt_id = ? LIMIT 1");
-    $rtStmt->execute([$pengajuan['rt_id']]);
+    $rtStmt->execute([$signerRtId]);
     $rtOfficer = $rtStmt->fetch();
     $pengajuan['nama_ketua_rt'] = $rtOfficer ? trim(preg_replace('/\s*\(.*?\)\s*/', '', $rtOfficer['nama_lengkap'])) : 'DAHLIA';
 
     $rwStmt = $pdo->prepare("SELECT nama_lengkap FROM users WHERE (role = 'rw' OR role = 'rtrw') AND rw_id = ? LIMIT 1");
-    $rwStmt->execute([$pengajuan['rw_id']]);
+    $rwStmt->execute([$signerRwId]);
     $rwOfficer = $rwStmt->fetch();
     $pengajuan['nama_ketua_rw'] = $rwOfficer ? trim(preg_replace('/\s*\(.*?\)\s*/', '', $rwOfficer['nama_lengkap'])) : 'IR. MUH TAMRIN';
 

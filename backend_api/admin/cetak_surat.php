@@ -34,27 +34,31 @@ if (!$surat) {
     die("Data surat pengantar tidak ditemukan.");
 }
 
-$rt = $surat['nomor_rt'] ?: '01';
-$rw = $surat['nomor_rw'] ?: '03';
+$rt = !empty($surat['asal_rt']) ? $surat['asal_rt'] : ($surat['nomor_rt'] ?: '01');
+$rw = !empty($surat['asal_rw']) ? $surat['asal_rw'] : ($surat['nomor_rw'] ?: '03');
+$signerRtId = !empty($surat['asal_rt_id']) ? $surat['asal_rt_id'] : $surat['rt_id'];
+$signerRwId = !empty($surat['asal_rw_id']) ? $surat['asal_rw_id'] : $surat['rw_id'];
+$alamatAsalSurat = !empty($surat['asal_alamat']) ? $surat['asal_alamat'] : ($surat['alamat_domisili'] ?? $surat['alamat_ktp'] ?? 'Jl. Paccerakkang No. 12');
+
 $rawKel = !empty($surat['nama_kelurahan']) ? $surat['nama_kelurahan'] : 'Laikang';
 $rawKec = !empty($surat['nama_kecamatan']) ? $surat['nama_kecamatan'] : 'Biringkanaya';
 $kelurahan = (stripos($rawKel, 'kelurahan') === false) ? 'Kelurahan ' . $rawKel : $rawKel;
 $kecamatan = (stripos($rawKec, 'kecamatan') === false) ? 'Kecamatan ' . $rawKec : $rawKec;
 $kota = !empty($surat['kota']) ? $surat['kota'] : 'Kota Makassar';
 
-// Pejabat RT, RW, Lurah dinamis dari DB jika tersedia
+// Pejabat RT, RW, Lurah dinamis dari DB jika tersedia (untuk Pindah Domisili gunakan RT/RW asal sebelum pindah)
 $namaRt = 'DAHLIA';
-if (!empty($surat['rt_id'])) {
+if (!empty($signerRtId)) {
     $qRt = $pdo->prepare("SELECT nama_lengkap FROM users WHERE role IN ('rt','rtrw') AND rt_id = ? LIMIT 1");
-    $qRt->execute([$surat['rt_id']]);
+    $qRt->execute([$signerRtId]);
     $rowRt = $qRt->fetchColumn();
     if ($rowRt) $namaRt = strtoupper(preg_replace('/\s*\(.*?\)\s*/', '', $rowRt));
 }
 
 $namaRw = 'IR. MUH TAMRIN';
-if (!empty($surat['rw_id'])) {
+if (!empty($signerRwId)) {
     $qRw = $pdo->prepare("SELECT nama_lengkap FROM users WHERE role IN ('rw','rtrw') AND rw_id = ? LIMIT 1");
-    $qRw->execute([$surat['rw_id']]);
+    $qRw->execute([$signerRwId]);
     $rowRw = $qRw->fetchColumn();
     if ($rowRw) $namaRw = strtoupper(preg_replace('/\s*\(.*?\)\s*/', '', $rowRw));
 }
@@ -315,7 +319,7 @@ $qrUrl = "https://quickchart.io/qr?text=" . urlencode($qrToken) . "&size=150";
         <tr>
             <td>Alamat</td>
             <td>:</td>
-            <td style="text-align: justify;"><?= htmlspecialchars($surat['alamat_domisili'] ?? $surat['alamat_ktp'] ?? 'Jl. Paccerakkang No. 12') ?></td>
+            <td style="text-align: justify;"><?= htmlspecialchars($alamatAsalSurat) ?></td>
         </tr>
         <?php if (!empty($surat['pindah_kelurahan'])): ?>
         <tr>

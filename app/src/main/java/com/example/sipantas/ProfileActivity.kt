@@ -403,10 +403,19 @@ class ProfileActivity : AppCompatActivity() {
                 .setTitle("Keluar Akun")
                 .setMessage("Apakah Anda yakin ingin keluar dari akun SIPANTAS?")
                 .setPositiveButton("Keluar") { _, _ ->
+                    val currentRole = sessionManager.getRole().lowercase()
+                    val selectedRoleLabel = when {
+                        currentRole.contains("admin") -> "Admin Sistem"
+                        currentRole.contains("kelurahan") || currentRole.contains("kecamatan") -> "Petugas Kelurahan"
+                        currentRole == "rw" -> "Ketua RW"
+                        currentRole == "rt" || currentRole == "rtrw" -> "Ketua RT"
+                        else -> "Warga"
+                    }
                     com.example.sipantas.notification.NotificationSyncService.stop(this)
                     com.example.sipantas.notification.NotificationSyncReceiver.cancelWatchdog(this)
                     sessionManager.logout()
                     val intent = Intent(this, LoginActivity::class.java).apply {
+                        putExtra("EXTRA_SELECTED_ROLE", selectedRoleLabel)
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
                     }
                     startActivity(intent)

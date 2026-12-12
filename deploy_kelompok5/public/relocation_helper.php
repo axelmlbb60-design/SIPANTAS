@@ -15,6 +15,11 @@ function ensurePindahColumns($pdo) {
         'pindah_kota'         => 'VARCHAR(100) DEFAULT NULL',
         'pindah_provinsi'     => 'VARCHAR(100) DEFAULT NULL',
         'pindah_alasan'       => 'TEXT DEFAULT NULL',
+        'asal_alamat'         => 'TEXT DEFAULT NULL',
+        'asal_rt'             => 'VARCHAR(10) DEFAULT NULL',
+        'asal_rw'             => 'VARCHAR(10) DEFAULT NULL',
+        'asal_rt_id'          => 'INT DEFAULT NULL',
+        'asal_rw_id'          => 'INT DEFAULT NULL',
     ];
     foreach ($pengajuanCols as $col => $def) {
         try {
@@ -110,6 +115,39 @@ function processAutoRelocation($pdo, $pengajuanId, $actorName = 'Petugas Kelurah
     $uStmt->execute([$userId]);
     $user = $uStmt->fetch(PDO::FETCH_ASSOC);
     if (!$user) return null;
+
+    // Snapshot origin address & RT/RW BEFORE updating user's new address
+    if (empty($surat['asal_rt']) && empty($surat['asal_rw'])) {
+        $asalRtNomor = null;
+        $asalRwNomor = null;
+        if (!empty($user['rt_id'])) {
+            $qAsalRt = $pdo->prepare("SELECT nomor_rt FROM wilayah_rt WHERE id = ? LIMIT 1");
+            $qAsalRt->execute([$user['rt_id']]);
+            $asalRtNomor = $qAsalRt->fetchColumn() ?: null;
+        }
+        if (!empty($user['rw_id'])) {
+            $qAsalRw = $pdo->prepare("SELECT nomor_rw FROM wilayah_rw WHERE id = ? LIMIT 1");
+            $qAsalRw->execute([$user['rw_id']]);
+            $asalRwNomor = $qAsalRw->fetchColumn() ?: null;
+        }
+        $asalAlamat = $user['alamat_domisili'] ?: ($user['alamat_ktp'] ?: null);
+        $pdo->prepare("
+            UPDATE pengajuan_surat
+            SET asal_alamat = COALESCE(asal_alamat, ?),
+                asal_rt = COALESCE(asal_rt, ?),
+                asal_rw = COALESCE(asal_rw, ?),
+                asal_rt_id = COALESCE(asal_rt_id, ?),
+                asal_rw_id = COALESCE(asal_rw_id, ?)
+            WHERE id = ?
+        ")->execute([
+            $asalAlamat,
+            $asalRtNomor,
+            $asalRwNomor,
+            $user['rt_id'] ?: null,
+            $user['rw_id'] ?: null,
+            $pengajuanId
+        ]);
+    }
 
     $alamatJalan = trim($surat['pindah_alamat_jalan'] ?? '');
     $rtTujuan    = normalizeWilayahNomor($surat['pindah_rt'] ?? '', '01');
