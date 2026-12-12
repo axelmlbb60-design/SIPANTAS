@@ -65,10 +65,10 @@ class SplashActivity : AppCompatActivity() {
         fallbackHandler.removeCallbacks(fallbackRunnable)
 
         val sessionManager = com.example.sipantas.data.SessionManager(this)
-        val targetClass = if (sessionManager.isLoggedIn()) {
-            MainActivity::class.java
-        } else {
-            WelcomeActivity::class.java
+        val targetClass = when {
+            !com.example.sipantas.data.OnboardingPrefs.isGuideShown(this) -> OnboardingActivity::class.java
+            sessionManager.isLoggedIn() -> MainActivity::class.java
+            else -> WelcomeActivity::class.java
         }
 
         val intent = Intent(this, targetClass)

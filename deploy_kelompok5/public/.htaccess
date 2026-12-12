@@ -1,0 +1,20 @@
+Options -Indexes
+
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always unset X-Powered-By
+    Header unset X-Powered-By
+</IfModule>
+
+<IfModule Litespeed>
+    php_value open_basedir "/home/tkjh1984/public_html/kelompok5:/tmp:/home/tkjh1984/logs"
+</IfModule>
+<IfModule lsapi_module>
+    php_value open_basedir "/home/tkjh1984/public_html/kelompok5:/tmp:/home/tkjh1984/logs"
+</IfModule>

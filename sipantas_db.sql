@@ -55,7 +55,7 @@ CREATE TABLE `wilayah_rt` (
   PRIMARY KEY (`id`),
   KEY `rw_id` (`rw_id`),
   CONSTRAINT `wilayah_rt_ibfk_1` FOREIGN KEY (`rw_id`) REFERENCES `wilayah_rw` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `wilayah_rt` VALUES 
 (1,1,'01'),(2,1,'02'),(3,1,'03'),
@@ -110,7 +110,7 @@ CREATE TABLE `users` (
   CONSTRAINT `users_ibfk_2` FOREIGN KEY (`kelurahan_id`) REFERENCES `wilayah_kelurahan` (`id`) ON DELETE SET NULL,
   CONSTRAINT `users_ibfk_3` FOREIGN KEY (`rw_id`) REFERENCES `wilayah_rw` (`id`) ON DELETE SET NULL,
   CONSTRAINT `users_ibfk_4` FOREIGN KEY (`rt_id`) REFERENCES `wilayah_rt` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `users` (`id`, `nik`, `username`, `no_kk`, `nama_lengkap`, `jenis_kelamin`, `tempat_lahir`, `tanggal_lahir`, `no_hp`, `agama`, `pendidikan`, `status_kawin`, `pekerjaan`, `nip`, `email`, `sk_pengangkatan`, `kode_undangan`, `password`, `role`, `kecamatan_id`, `kelurahan_id`, `rw_id`, `rt_id`, `status_akun`, `tipe_penduduk`, `alamat_ktp`, `alamat_domisili`, `foto_ktp`, `foto_profil`, `created_at`, `updated_at`, `fcm_token`) VALUES
 (1, '7371010101010001', 'budi_santoso', '7371012345670001', 'Budi Santoso', 'Laki-laki', 'Makassar', '1992-04-12', '081234567890', 'Islam', 'S1 / Sarjana Ekonomi', 'Kawin', 'Wiraswasta', NULL, 'budi@example.com', NULL, NULL, '$2y$10$R45EZpnKwj1rkT14n3druueJxUrT8kKWmctLFb/OJSnF7LAEKuyvG', 'warga', 1, 1, 3, 7, 'aktif', 'tetap', 'Jl. Poros Laikang No. 12', 'Jl. Poros Laikang RT 01 / RW 03', 'uploads/ktp/ktp_default.jpg', NULL, '2026-11-17 06:26:43', NOW(), NULL),
@@ -120,7 +120,8 @@ INSERT INTO `users` (`id`, `nik`, `username`, `no_kk`, `nama_lengkap`, `jenis_ke
 (5, '7371010404040001', 'admin', '7371012345670001', 'Administrator Sistem', 'Laki-laki', 'Makassar', '1990-01-01', '081100011122', 'Islam', 'S1 / Sarjana Teknik Informatika', 'Belum Kawin', 'Administrator Sistem SIPANTAS', NULL, 'admin@sipantas.id', NULL, NULL, '$2y$10$R45EZpnKwj1rkT14n3druueJxUrT8kKWmctLFb/OJSnF7LAEKuyvG', 'admin', 1, 1, NULL, NULL, 'aktif', 'tetap', 'Kantor Kelurahan Laikang', 'Kantor Kelurahan Laikang', 'uploads/ktp/ktp_default.jpg', NULL, '2026-11-17 06:26:43', NOW(), NULL),
 (6, '7371471240100001', 'axel_zhaesar', '7371012400010001', 'Axel Zhaesar Tandibua', 'Laki-laki', 'Makassar', '2004-01-10', '081244556677', 'Kristen Protestan', 'Diploma IV / S1 (Sedang Menempuh)', 'Belum Kawin', 'Mahasiswa / Pelajar', NULL, 'axel@gmail.com', NULL, NULL, '$2y$10$R45EZpnKwj1rkT14n3druueJxUrT8kKWmctLFb/OJSnF7LAEKuyvG', 'warga', 1, 1, 3, 7, 'aktif', 'tetap', 'Jl. Poros Laikang Blok D No. 5', 'Jl. Poros Laikang Blok D No. 5 RT 01 / RW 03', 'uploads/ktp/ktp_default.jpg', NULL, '2026-11-17 09:44:02', NOW(), NULL),
 (7, '7371010202020002', 'rw_03', '7371012345670001', 'Ir. Muh Tamrin (Ketua RW 03)', 'Laki-laki', 'Makassar', '1972-08-15', '082155566688', 'Islam', 'S1 / Sarjana Teknik', 'Kawin', 'Ketua RW 03', NULL, 'rw03@laikang.id', 'SK.RW.03.2024', NULL, '$2y$10$R45EZpnKwj1rkT14n3druueJxUrT8kKWmctLFb/OJSnF7LAEKuyvG', 'rw', 1, 1, 3, NULL, 'aktif', 'tetap', 'Jl. Poros Laikang RW 03', 'Jl. Poros Laikang RW 03', 'uploads/ktp/ktp_default.jpg', NULL, '2026-11-24 03:32:50', NOW(), NULL),
-(8, '7371234567890123', 'khusnul', '7371012400010003', 'Khusnul Imratussaliha', 'Perempuan', 'Makassar', '2004-06-18', '085123456789', 'Islam', 'Diploma IV / S1 (Sedang Menempuh)', 'Belum Kawin', 'Mahasiswa / Pelajar', NULL, 'khusnul@gmail.com', NULL, NULL, '$2y$10$R45EZpnKwj1rkT14n3druueJxUrT8kKWmctLFb/OJSnF7LAEKuyvG', 'warga', 1, 1, 3, 7, 'aktif', 'tetap', 'Jl. Perintis Kemerdekaan Lr. 9 No. 4', 'Jl. Perintis Kemerdekaan Lr. 9 No. 4 RT 01 / RW 03', 'uploads/ktp/ktp_default.jpg', NULL, '2026-11-24 04:23:27', NOW(), NULL);
+(8, '7371234567890123', 'khusnul', '7371012400010003', 'Khusnul Imratussaliha', 'Perempuan', 'Makassar', '2004-06-18', '085123456789', 'Islam', 'Diploma IV / S1 (Sedang Menempuh)', 'Belum Kawin', 'Mahasiswa / Pelajar', NULL, 'khusnul@gmail.com', NULL, NULL, '$2y$10$R45EZpnKwj1rkT14n3druueJxUrT8kKWmctLFb/OJSnF7LAEKuyvG', 'warga', 1, 1, 3, 7, 'aktif', 'tetap', 'Jl. Perintis Kemerdekaan Lr. 9 No. 4', 'Jl. Perintis Kemerdekaan Lr. 9 No. 4 RT 01 / RW 03', 'uploads/ktp/ktp_default.jpg', NULL, '2026-11-24 04:23:27', NOW(), NULL),
+(9, '7371010202020003', 'rt_02', '7371012345670009', 'Hendra Wijaya (Ketua RT 02)', 'Laki-laki', 'Makassar', '1982-09-20', '082155566699', 'Islam', 'S1 / Sarjana', 'Kawin', 'Ketua RT 02', NULL, 'rt02@laikang.id', 'SK.RT.02.2024', NULL, '$2y$10$R45EZpnKwj1rkT14n3druueJxUrT8kKWmctLFb/OJSnF7LAEKuyvG', 'rt', 1, 1, 3, 8, 'aktif', 'tetap', 'Jl. Poros Laikang RT 02 / RW 03', 'Jl. Poros Laikang RT 02 / RW 03', 'uploads/ktp/ktp_default.jpg', NULL, NOW(), NOW(), NULL);
 
 -- 6. pengajuan_surat
 DROP TABLE IF EXISTS `pengajuan_surat`;
@@ -265,7 +266,7 @@ CREATE TABLE `audit_log` (
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `pengajuan_id` (`pengajuan_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `audit_log` VALUES 
 (1, 1, 'SUBMITTED', 'Budi Santoso', 'warga', 'Permohonan surat diajukan mandiri via aplikasi SIPANTAS', '2026-11-17 06:26:43'),

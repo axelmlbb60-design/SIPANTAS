@@ -10,3 +10,13 @@ captures/
 *.apk
 *.aab
 .kotlin/
+
+# Hosting & secrets
+.env
+**/.env
+kelompok*.txt
+*.sql
+*.sql.bak
+*.zip
+backup/
+backups/

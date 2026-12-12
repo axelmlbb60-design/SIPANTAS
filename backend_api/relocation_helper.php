@@ -292,6 +292,22 @@ function processAutoRelocation($pdo, $pengajuanId, $actorName = 'Petugas Kelurah
         );
     }
 
+    // Beri notifikasi ke Ketua RT wilayah tujuan baru agar warga pindahan langsung terdata
+    if (function_exists('notifyOfficerByWilayah') && !empty($newRtId)) {
+        notifyOfficerByWilayah(
+            $pdo,
+            'rt',
+            $newRtId,
+            $newRwId,
+            '',
+            '',
+            "👋 Warga Baru Pindah Masuk",
+            "Warga {$user['nama_lengkap']} telah disahkan Kelurahan pindah domisili ke wilayah Anda ({$fullNewAddress}) dan otomatis terdaftar aktif.",
+            'warga_pindah_masuk',
+            $pengajuanId
+        );
+    }
+
     return $fullNewAddress;
 }
 
