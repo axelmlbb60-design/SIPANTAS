@@ -17,6 +17,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.example.sipantas.data.ApiResponse
 import com.example.sipantas.data.SessionManager
+import com.example.sipantas.data.WilayahItem
 import com.example.sipantas.network.ApiClient
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
@@ -35,24 +36,40 @@ class ApplyLetterActivity : AppCompatActivity() {
     private lateinit var sessionManager: SessionManager
     private var letterType: String = "Surat Keterangan Berdomisili/KTP Sementara"
     private var isCustomLetter: Boolean = false
+    private var isPindahDomisili: Boolean = false
     private var currentStep: Int = 1
 
     private var attachmentFile: File? = null
     private var attachmentFileName: String = ""
 
+    private var activeRwList: List<WilayahItem> = emptyList()
+    private var activeRtList: List<WilayahItem> = emptyList()
+    private var selectedRw: WilayahItem? = null
+    private var selectedRt: WilayahItem? = null
+
     // Views
     private lateinit var layoutStep1: View
+    private lateinit var layoutStepPindah: View
     private lateinit var layoutStep2: View
     private lateinit var layoutStep3: View
 
     private lateinit var stepInd1: TextView
     private lateinit var stepInd2: TextView
     private lateinit var stepInd3: TextView
+    private lateinit var stepInd4: TextView
     private lateinit var stepLabel1: TextView
     private lateinit var stepLabel2: TextView
     private lateinit var stepLabel3: TextView
+    private lateinit var stepLabel4: TextView
     private lateinit var stepLine1: View
     private lateinit var stepLine2: View
+    private lateinit var stepLine3: View
+
+    private lateinit var ddPindahKelurahan: AutoCompleteTextView
+    private lateinit var ddPindahRw: AutoCompleteTextView
+    private lateinit var ddPindahRt: AutoCompleteTextView
+    private lateinit var tvPindahWilayahInfo: TextView
+    private lateinit var etPindahAlamat: TextInputEditText
 
     private lateinit var containerCustomLetterType: View
     private lateinit var etCustomLetterType: TextInputEditText
@@ -90,11 +107,15 @@ class ApplyLetterActivity : AppCompatActivity() {
         isCustomLetter = intent.getBooleanExtra("EXTRA_IS_CUSTOM", false)
         letterType = intent.getStringExtra("EXTRA_LETTER_TYPE")
             ?: if (isCustomLetter) "" else "Surat Keterangan Berdomisili/KTP Sementara"
+        isPindahDomisili = !isCustomLetter && letterType.contains("pindah", ignoreCase = true)
 
         KeyboardInsetsHelper.apply(findViewById(R.id.apply_letter_root))
 
         initViews()
         setupListeners()
+        if (isPindahDomisili) {
+            setupPindahDomisiliStepper()
+        }
         updateStepUI(1)
     }
 
@@ -118,17 +139,27 @@ class ApplyLetterActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.tv_applicant_address).text = "Domisili: ${sessionManager.getAlamatDomisili().ifBlank { "RT " + sessionManager.getRt() + " / RW " + sessionManager.getRw() }}"
 
         layoutStep1 = findViewById(R.id.layout_step_1)
+        layoutStepPindah = findViewById(R.id.layout_step_pindah)
         layoutStep2 = findViewById(R.id.layout_step_2)
         layoutStep3 = findViewById(R.id.layout_step_3)
 
         stepInd1 = findViewById(R.id.step_indicator_1)
         stepInd2 = findViewById(R.id.step_indicator_2)
         stepInd3 = findViewById(R.id.step_indicator_3)
+        stepInd4 = findViewById(R.id.step_indicator_4)
         stepLabel1 = findViewById(R.id.tv_step_1_label)
         stepLabel2 = findViewById(R.id.tv_step_2_label)
         stepLabel3 = findViewById(R.id.tv_step_3_label)
+        stepLabel4 = findViewById(R.id.tv_step_4_label)
         stepLine1 = findViewById(R.id.step_line_1)
         stepLine2 = findViewById(R.id.step_line_2)
+        stepLine3 = findViewById(R.id.step_line_3)
+
+        ddPindahKelurahan = findViewById(R.id.dd_apply_pindah_kelurahan)
+        ddPindahRw = findViewById(R.id.dd_apply_pindah_rw)
+        ddPindahRt = findViewById(R.id.dd_apply_pindah_rt)
+        tvPindahWilayahInfo = findViewById(R.id.tv_apply_pindah_wilayah_info)
+        etPindahAlamat = findViewById(R.id.et_apply_pindah_alamat)
 
         etPurpose = findViewById(R.id.et_purpose)
         rgDestination = findViewById(R.id.rg_destination)
@@ -159,34 +190,75 @@ class ApplyLetterActivity : AppCompatActivity() {
         }
 
         btnPrimaryAction.setOnClickListener {
-            when (currentStep) {
-                1 -> {
-                    if (isCustomLetter) {
-                        val customName = etCustomLetterType.text?.toString()?.trim() ?: ""
-                        if (customName.isEmpty()) {
-                            etCustomLetterType.error = "Harap tuliskan nama/jenis surat yang Anda ajukan!"
-                            Toast.makeText(this, "Harap tulis jenis surat yang ingin diajukan!", Toast.LENGTH_SHORT).show()
+            if (isPindahDomisili) {
+                when (currentStep) {
+                    1 -> {
+                        val purpose = etPurpose.text.toString().trim()
+                        if (purpose.isEmpty()) {
+                            Toast.makeText(this, "Harap isi alasan/keperluan pindah domisili!", Toast.LENGTH_SHORT).show()
                             return@setOnClickListener
                         }
-                        letterType = customName
-                        tvLetterTypeTitle.text = letterType
+                        updateStepUI(2)
                     }
-                    val purpose = etPurpose.text.toString().trim()
-                    if (purpose.isEmpty()) {
-                        Toast.makeText(this, "Harap isi keperluan pengajuan surat!", Toast.LENGTH_SHORT).show()
-                        return@setOnClickListener
+                    2 -> {
+                        val rwNomor = selectedRw?.nomorRw?.trim() ?: ""
+                        val rtNomor = selectedRt?.nomorRt?.trim() ?: ""
+                        val alamatBaru = etPindahAlamat.text?.toString()?.trim() ?: ""
+                        if (rwNomor.isBlank()) {
+                            Toast.makeText(this, "Pilih RW tujuan yang tersedia terlebih dahulu.", Toast.LENGTH_SHORT).show()
+                            return@setOnClickListener
+                        }
+                        if (rtNomor.isBlank()) {
+                            Toast.makeText(this, "Pilih RT tujuan yang tersedia terlebih dahulu.", Toast.LENGTH_SHORT).show()
+                            return@setOnClickListener
+                        }
+                        if (alamatBaru.isBlank()) {
+                            etPindahAlamat.error = "Alamat lengkap tempat tinggal baru wajib diisi"
+                            return@setOnClickListener
+                        }
+                        updateStepUI(3)
                     }
-                    updateStepUI(2)
+                    3 -> updateStepUI(4)
+                    4 -> {
+                        if (!cbAgreement.isChecked) {
+                            Toast.makeText(this, "Harap centang persetujuan kebenaran data!", Toast.LENGTH_SHORT).show()
+                            return@setOnClickListener
+                        }
+                        submitPindahApplication()
+                    }
                 }
-                2 -> {
-                    updateStepUI(3)
-                }
-                3 -> {
-                    if (!cbAgreement.isChecked) {
-                        Toast.makeText(this, "Harap centang persetujuan kebenaran data!", Toast.LENGTH_SHORT).show()
-                        return@setOnClickListener
+            } else {
+                when (currentStep) {
+                    1 -> {
+                        if (isCustomLetter) {
+                            val customName = etCustomLetterType.text?.toString()?.trim() ?: ""
+                            if (customName.isEmpty()) {
+                                etCustomLetterType.error = "Harap tuliskan nama/jenis surat yang Anda ajukan!"
+                                Toast.makeText(this, "Harap tulis jenis surat yang ingin diajukan!", Toast.LENGTH_SHORT).show()
+                                return@setOnClickListener
+                            }
+                            letterType = customName
+                            tvLetterTypeTitle.text = letterType
+                            if (!isPindahDomisili && letterType.contains("pindah", ignoreCase = true)) {
+                                isPindahDomisili = true
+                                setupPindahDomisiliStepper()
+                            }
+                        }
+                        val purpose = etPurpose.text.toString().trim()
+                        if (purpose.isEmpty()) {
+                            Toast.makeText(this, "Harap isi keperluan pengajuan surat!", Toast.LENGTH_SHORT).show()
+                            return@setOnClickListener
+                        }
+                        updateStepUI(2)
                     }
-                    submitApplication()
+                    2 -> updateStepUI(3)
+                    3 -> {
+                        if (!cbAgreement.isChecked) {
+                            Toast.makeText(this, "Harap centang persetujuan kebenaran data!", Toast.LENGTH_SHORT).show()
+                            return@setOnClickListener
+                        }
+                        submitApplication()
+                    }
                 }
             }
         }
@@ -194,6 +266,96 @@ class ApplyLetterActivity : AppCompatActivity() {
         btnSecondaryAction.setOnClickListener {
             handleBackNavigation()
         }
+    }
+
+    private fun setupPindahDomisiliStepper() {
+        stepLabel2.text = "Tujuan"
+        stepLabel3.text = "Berkas"
+        stepLabel4.text = "Tinjau"
+        stepLine3.visibility = View.VISIBLE
+        stepInd4.visibility = View.VISIBLE
+        stepLabel4.visibility = View.VISIBLE
+
+        val kelurahanOptions = listOf("Kelurahan Laikang")
+        ddPindahKelurahan.setAdapter(ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, kelurahanOptions))
+        ddPindahKelurahan.setText(kelurahanOptions.first(), false)
+
+        ddPindahRw.setOnItemClickListener { _, _, position, _ ->
+            if (position in activeRwList.indices) {
+                selectedRw = activeRwList[position]
+                selectedRt = null
+                ddPindahRt.setText("", false)
+                loadActiveRt(selectedRw!!.id)
+            }
+        }
+
+        ddPindahRt.setOnItemClickListener { _, _, position, _ ->
+            if (position in activeRtList.indices) {
+                selectedRt = activeRtList[position]
+            }
+        }
+
+        loadActiveRw()
+    }
+
+    private fun loadActiveRw() {
+        tvPindahWilayahInfo.text = "Memuat daftar RW yang sudah memiliki akun aktif..."
+        ApiClient.getService(this).getWilayah(type = "rw", onlyActiveAccounts = 1)
+            .enqueue(object : Callback<ApiResponse<List<WilayahItem>>> {
+                override fun onResponse(
+                    call: Call<ApiResponse<List<WilayahItem>>>,
+                    response: Response<ApiResponse<List<WilayahItem>>>
+                ) {
+                    val items = response.body()?.data.orEmpty()
+                    activeRwList = items
+                    if (items.isEmpty()) {
+                        selectedRw = null
+                        ddPindahRw.setAdapter(ArrayAdapter(this@ApplyLetterActivity, android.R.layout.simple_dropdown_item_1line, emptyList<String>()))
+                        ddPindahRw.setText("", false)
+                        tvPindahWilayahInfo.text = "Belum ada akun RW aktif di Kelurahan Laikang."
+                        return
+                    }
+                    val labels = items.map { "RW ${it.nomorRw ?: it.id}" }
+                    ddPindahRw.setAdapter(ArrayAdapter(this@ApplyLetterActivity, android.R.layout.simple_dropdown_item_1line, labels))
+                    selectedRw = items.first()
+                    ddPindahRw.setText(labels.first(), false)
+                    loadActiveRt(selectedRw!!.id)
+                }
+
+                override fun onFailure(call: Call<ApiResponse<List<WilayahItem>>>, t: Throwable) {
+                    tvPindahWilayahInfo.text = "Gagal memuat daftar RW aktif: ${t.localizedMessage}"
+                }
+            })
+    }
+
+    private fun loadActiveRt(rwId: Int) {
+        tvPindahWilayahInfo.text = "Memuat daftar RT aktif..."
+        ApiClient.getService(this).getWilayah(type = "rt", rwId = rwId, onlyActiveAccounts = 1)
+            .enqueue(object : Callback<ApiResponse<List<WilayahItem>>> {
+                override fun onResponse(
+                    call: Call<ApiResponse<List<WilayahItem>>>,
+                    response: Response<ApiResponse<List<WilayahItem>>>
+                ) {
+                    val items = response.body()?.data.orEmpty()
+                    activeRtList = items
+                    if (items.isEmpty()) {
+                        selectedRt = null
+                        ddPindahRt.setAdapter(ArrayAdapter(this@ApplyLetterActivity, android.R.layout.simple_dropdown_item_1line, emptyList<String>()))
+                        ddPindahRt.setText("", false)
+                        tvPindahWilayahInfo.text = "Belum ada akun RT aktif di RW ini."
+                        return
+                    }
+                    val labels = items.map { "RT ${it.nomorRt ?: it.id}" }
+                    ddPindahRt.setAdapter(ArrayAdapter(this@ApplyLetterActivity, android.R.layout.simple_dropdown_item_1line, labels))
+                    selectedRt = items.first()
+                    ddPindahRt.setText(labels.first(), false)
+                    tvPindahWilayahInfo.text = "Hanya menampilkan RW & RT yang sudah memiliki akun aktif."
+                }
+
+                override fun onFailure(call: Call<ApiResponse<List<WilayahItem>>>, t: Throwable) {
+                    tvPindahWilayahInfo.text = "Gagal memuat daftar RT aktif: ${t.localizedMessage}"
+                }
+            })
     }
 
     private fun updateStepUI(step: Int) {
@@ -207,6 +369,69 @@ class ApplyLetterActivity : AppCompatActivity() {
         val activeLine = ContextCompat.getColor(this, R.color.brand_primary)
         val inactiveLine = ContextCompat.getColor(this, R.color.card_border)
 
+        if (isPindahDomisili) {
+            layoutStep1.visibility = if (step == 1) View.VISIBLE else View.GONE
+            layoutStepPindah.visibility = if (step == 2) View.VISIBLE else View.GONE
+            layoutStep2.visibility = if (step == 3) View.VISIBLE else View.GONE
+            layoutStep3.visibility = if (step == 4) View.VISIBLE else View.GONE
+
+            stepInd1.background = if (step >= 1) activeBg else inactiveBg
+            stepInd1.setTextColor(if (step >= 1) whiteColor else blueColor)
+            stepLabel1.setTextColor(if (step >= 1) blueColor else mutedColor)
+
+            stepInd2.background = if (step >= 2) activeBg else inactiveBg
+            stepInd2.setTextColor(if (step >= 2) whiteColor else blueColor)
+            stepLabel2.setTextColor(if (step >= 2) blueColor else mutedColor)
+
+            stepInd3.background = if (step >= 3) activeBg else inactiveBg
+            stepInd3.setTextColor(if (step >= 3) whiteColor else blueColor)
+            stepLabel3.setTextColor(if (step >= 3) blueColor else mutedColor)
+
+            stepInd4.background = if (step >= 4) activeBg else inactiveBg
+            stepInd4.setTextColor(if (step >= 4) whiteColor else blueColor)
+            stepLabel4.setTextColor(if (step >= 4) blueColor else mutedColor)
+
+            stepLine1.setBackgroundColor(if (step >= 2) activeLine else inactiveLine)
+            stepLine2.setBackgroundColor(if (step >= 3) activeLine else inactiveLine)
+            stepLine3.setBackgroundColor(if (step >= 4) activeLine else inactiveLine)
+
+            when (step) {
+                1 -> {
+                    btnPrimaryAction.text = "Lanjut Alamat Tujuan"
+                    btnSecondaryAction.visibility = View.GONE
+                }
+                2 -> {
+                    btnPrimaryAction.text = "Lanjut ke Berkas"
+                    btnSecondaryAction.visibility = View.VISIBLE
+                    btnSecondaryAction.text = "Kembali"
+                }
+                3 -> {
+                    btnPrimaryAction.text = "Lanjut Tinjau"
+                    btnSecondaryAction.visibility = View.VISIBLE
+                    btnSecondaryAction.text = "Kembali"
+                }
+                4 -> {
+                    val rwNomor = selectedRw?.nomorRw ?: "-"
+                    val rtNomor = selectedRt?.nomorRt ?: "-"
+                    val alamatBaru = etPindahAlamat.text?.toString()?.trim() ?: "-"
+                    tvReviewService.text = "Layanan: $letterType"
+                    tvReviewApplicant.text = "Pemohon: ${sessionManager.getNama()} (NIK: ${sessionManager.getNik()})"
+                    tvReviewDestination.text = "Tujuan Pindah: $alamatBaru, RT $rtNomor / RW $rwNomor, Kelurahan Laikang, Kec. Biringkanaya, Makassar"
+                    tvReviewPurpose.text = "Alasan / Keperluan: ${etPurpose.text.toString().trim()}"
+                    tvReviewAttachment.text = if (attachmentFile != null) {
+                        "Lampiran: $attachmentFileName (Siap)"
+                    } else {
+                        "Lampiran: Menggunakan data dokumen profil terverifikasi"
+                    }
+                    btnPrimaryAction.text = "Kirim Pengajuan"
+                    btnSecondaryAction.visibility = View.VISIBLE
+                    btnSecondaryAction.text = "Ubah Data"
+                }
+            }
+            return
+        }
+
+        layoutStepPindah.visibility = View.GONE
         when (step) {
             1 -> {
                 layoutStep1.visibility = View.VISIBLE
@@ -299,6 +524,7 @@ class ApplyLetterActivity : AppCompatActivity() {
             1 -> finish()
             2 -> updateStepUI(1)
             3 -> updateStepUI(2)
+            4 -> updateStepUI(3)
         }
     }
 
@@ -346,6 +572,80 @@ class ApplyLetterActivity : AppCompatActivity() {
         } catch (e: Exception) {
             Toast.makeText(this, "Gagal memproses file: ${e.message}", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun submitPindahApplication() {
+        val progress = ProgressDialog(this).apply {
+            setMessage("Mengirim permohonan pindah domisili ke Ketua RT...")
+            setCancelable(false)
+            show()
+        }
+
+        val textMedia = "text/plain".toMediaTypeOrNull()
+        val userId = sessionManager.getUserId().toString().toRequestBody(textMedia)
+        val rwNomor = selectedRw?.nomorRw?.trim() ?: ""
+        val rtNomor = selectedRt?.nomorRt?.trim() ?: ""
+        val alamatBaru = etPindahAlamat.text?.toString()?.trim() ?: ""
+        val alasan = etPurpose.text?.toString()?.trim() ?: ""
+
+        var partDoc: MultipartBody.Part? = null
+        attachmentFile?.let { file ->
+            val reqBody = file.asRequestBody("application/octet-stream".toMediaTypeOrNull())
+            partDoc = MultipartBody.Part.createFormData("dokumen_pendukung", file.name, reqBody)
+        }
+
+        ApiClient.getService(this).ajukanPindahMultipart(
+            action = "ajukan_pindah".toRequestBody(textMedia),
+            userId = userId,
+            alamatJalan = alamatBaru.toRequestBody(textMedia),
+            rtTujuan = rtNomor.toRequestBody(textMedia),
+            rwTujuan = rwNomor.toRequestBody(textMedia),
+            kelurahanTujuan = "Laikang".toRequestBody(textMedia),
+            kecamatanTujuan = "Biringkanaya".toRequestBody(textMedia),
+            kotaTujuan = "Makassar".toRequestBody(textMedia),
+            provinsiTujuan = "Sulawesi Selatan".toRequestBody(textMedia),
+            alasanPindah = alasan.toRequestBody(textMedia),
+            dokumenPendukung = partDoc
+        ).enqueue(object : Callback<ApiResponse<Map<String, Any>>> {
+            override fun onResponse(
+                call: Call<ApiResponse<Map<String, Any>>>,
+                response: Response<ApiResponse<Map<String, Any>>>
+            ) {
+                progress.dismiss()
+                val body = response.body()
+                if (response.isSuccessful && body != null && body.success) {
+                    sessionManager.updateUserStatus("proses_pindah")
+                    AlertDialog.Builder(this@ApplyLetterActivity)
+                        .setTitle("Pengajuan Pindah Domisili Terkirim!")
+                        .setMessage("Permohonan pindah domisili ke $alamatBaru, RT $rtNomor / RW $rwNomor, Kelurahan Laikang telah diteruskan ke Ketua RT untuk verifikasi tanda tangan digital.")
+                        .setPositiveButton("Lihat Status Surat") { _, _ ->
+                            val intent = Intent(this@ApplyLetterActivity, MainActivity::class.java).apply {
+                                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                            }
+                            startActivity(intent)
+                            finish()
+                        }
+                        .setCancelable(false)
+                        .show()
+                } else {
+                    val errMsg = body?.message ?: "Gagal mengirimkan permohonan pindah domisili."
+                    AlertDialog.Builder(this@ApplyLetterActivity)
+                        .setTitle("Pengajuan Gagal")
+                        .setMessage(errMsg)
+                        .setPositiveButton("Coba Lagi", null)
+                        .show()
+                }
+            }
+
+            override fun onFailure(call: Call<ApiResponse<Map<String, Any>>>, t: Throwable) {
+                progress.dismiss()
+                AlertDialog.Builder(this@ApplyLetterActivity)
+                    .setTitle("Koneksi Terputus")
+                    .setMessage("Tidak dapat menghubungi server SIPANTAS.\n\nDetail: ${t.localizedMessage}")
+                    .setPositiveButton("Tutup", null)
+                    .show()
+            }
+        })
     }
 
     private fun submitApplication() {

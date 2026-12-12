@@ -60,6 +60,10 @@ class SubmissionAdapter(
                     tvStatusBadge.text = "🏛 Menunggu Kelurahan"
                     tvStatusBadge.setTextColor(ContextCompat.getColor(context, R.color.status_info))
                 }
+                "siap_diambil" -> {
+                    tvStatusBadge.text = "🎫 Ambil Berkas"
+                    tvStatusBadge.setTextColor(ContextCompat.getColor(context, R.color.brand_primary))
+                }
                 "selesai" -> {
                     tvStatusBadge.text = "✓ Selesai & Terverifikasi"
                     tvStatusBadge.setTextColor(ContextCompat.getColor(context, R.color.status_success))

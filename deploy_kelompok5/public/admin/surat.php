@@ -79,6 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $jadwalHari = trim($_POST['jadwal_hari'] ?? '');
         $jadwalTanggal = trim($_POST['jadwal_tanggal'] ?? '');
         $jadwalWaktu = trim($_POST['jadwal_waktu'] ?? '');
+        $nomorLoket = trim($_POST['nomor_loket'] ?? '2');
         $catatanKelurahan = trim($_POST['catatan_kelurahan'] ?? '');
 
         if (empty($jenisSurat) || empty($keperluan)) {
@@ -90,7 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $cur = $stmtCur->fetch();
 
             $qrToken = $cur['qr_code_token'] ?? null;
-            if ($status === 'selesai' && empty($qrToken)) {
+            if (in_array($status, ['siap_diambil', 'selesai'], true) && empty($qrToken)) {
                 $qrToken = 'SIP-LK-' . date('Ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
             }
             $tglTanggalVal = !empty($jadwalTanggal) ? $jadwalTanggal : null;
@@ -105,7 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     jadwal_waktu_kedatangan = ?,
                     catatan_kelurahan = ?,
                     qr_code_token = ?,
-                    tanggal_selesai = CASE WHEN ? = 'selesai' AND tanggal_selesai IS NULL THEN NOW() ELSE tanggal_selesai END,
+                    tanggal_selesai = CASE WHEN ? IN ('siap_diambil', 'selesai') AND tanggal_selesai IS NULL THEN NOW() ELSE tanggal_selesai END,
                     updated_at = NOW()
                 WHERE id = ?
             ");
@@ -119,7 +120,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ->execute([$pengajuanId, $actorName, $actorRole, "Data pengajuan diperbarui melalui portal web. Status: {$status}."]);
 
             $relocMsg = '';
-            if ($status === 'selesai') {
+            $queueMsg = '';
+            if (in_array($status, ['siap_diambil', 'selesai'], true)) {
+                $tiketNo = ensureAutoQueueForApprovedLetter($pdo, $pengajuanId, $tglTanggalVal, $jadwalWaktu ?: null, $nomorLoket ?: null);
+                if (!empty($tiketNo)) {
+                    $loketTxt = !empty($nomorLoket) ? " (Loket {$nomorLoket})" : "";
+                    $queueMsg = " Masuk ke daftar antrean loket dengan nomor {$tiketNo}{$loketTxt}.";
+                }
                 $relocAddr = processAutoRelocation($pdo, $pengajuanId, $actorName);
                 if (!empty($relocAddr)) {
                     $relocMsg = " Akun & alamat warga otomatis dipindahkan ke {$relocAddr}.";
@@ -127,23 +134,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if ($cur && !empty($cur['user_id'])) {
-                createInAppNotification($pdo, (int)$cur['user_id'], "📄 Pembaruan Data Surat", "Permohonan {$jenisSurat} Anda diperbarui (Status: {$status}).", 'surat', $pengajuanId);
+                $statusLabel = ($status === 'siap_diambil') ? 'Ambil Berkas' : $status;
+                createInAppNotification($pdo, (int)$cur['user_id'], "📄 Pembaruan Data Surat", "Permohonan {$jenisSurat} Anda diperbarui (Status: {$statusLabel}).{$queueMsg}", 'surat', $pengajuanId);
             }
 
-            $msg = "Data pengajuan surat #{$pengajuanId} berhasil diperbarui!" . $relocMsg;
+            $msg = "Data pengajuan surat #{$pengajuanId} berhasil diperbarui!" . $queueMsg . $relocMsg;
             $msgType = 'success';
         }
     } elseif ($action === 'approve' && $pengajuanId > 0) {
         $jadwalHari = trim($_POST['jadwal_hari'] ?? 'Senin');
         $jadwalTanggal = trim($_POST['jadwal_tanggal'] ?? date('Y-m-d', strtotime('+1 day')));
         $jadwalWaktu = trim($_POST['jadwal_waktu'] ?? '09:00 - 11:30 WITA');
+        $nomorLoket = trim($_POST['nomor_loket'] ?? '2');
         $catatanKelurahan = trim($_POST['catatan_kelurahan'] ?? 'Harap membawa fotokopi Kartu Keluarga dan KTP asli saat pengambilan berkas fisik.');
 
         $qrToken = 'SIP-LK-' . date('Ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
 
         $stmt = $pdo->prepare("
             UPDATE pengajuan_surat 
-            SET status = 'selesai', 
+            SET status = 'siap_diambil', 
                 qr_code_token = ?, 
                 jadwal_hari_kedatangan = ?, 
                 jadwal_tanggal_kedatangan = ?, 
@@ -155,7 +164,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ");
         $stmt->execute([$qrToken, $jadwalHari, $jadwalTanggal, $jadwalWaktu, $catatanKelurahan, $pengajuanId]);
 
-        $notes = "Surat resmi disahkan oleh {$adminKelurahan}. Jadwal kedatangan warga: $jadwalHari, $jadwalTanggal pukul $jadwalWaktu.";
+        $tiketNo = ensureAutoQueueForApprovedLetter($pdo, $pengajuanId, $jadwalTanggal, $jadwalWaktu, $nomorLoket);
+        $queueInfo = $tiketNo ? " Nomor Antrean: {$tiketNo} (Loket {$nomorLoket})." : "";
+
+        $notes = "Surat disahkan {$adminKelurahan} (Status: Ambil Berkas / Menunggu Dipanggil). Jadwal kedatangan warga: $jadwalHari, $jadwalTanggal pukul $jadwalWaktu.{$queueInfo}";
         $pdo->prepare("INSERT INTO audit_log (pengajuan_id, action, actor_name, actor_role, notes, created_at) VALUES (?, 'APPROVED_KELURAHAN', ?, 'kelurahan', ?, NOW())")
             ->execute([$pengajuanId, $actorName, $notes]);
 
@@ -163,15 +175,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmtUser->execute([$pengajuanId]);
         $suratData = $stmtUser->fetch();
         if ($suratData) {
-            $notifMsg = "Pengajuan {$suratData['jenis_surat']} telah disahkan {$adminKelurahan}. Jadwal pengambilan: {$jadwalHari}, {$jadwalTanggal} pukul {$jadwalWaktu}.";
-            createInAppNotification($pdo, (int)$suratData['user_id'], '✅ Surat Telah Disahkan Kelurahan', $notifMsg, 'surat', $pengajuanId);
+            $notifMsg = "Pengajuan {$suratData['jenis_surat']} siap diambil di {$adminKelurahan}. Jadwal pengambilan: {$jadwalHari}, {$jadwalTanggal} pukul {$jadwalWaktu}.{$queueInfo}";
+            createInAppNotification($pdo, (int)$suratData['user_id'], '📄 Berkas Siap Diambil & Nomor Antrean Terbit', $notifMsg, 'surat', $pengajuanId);
         }
 
         // Proses pindah domisili otomatis jika ini surat pindah domisili
         $relocAddr = processAutoRelocation($pdo, $pengajuanId, $actorName);
         $extraReloc = !empty($relocAddr) ? " Alamat & akun warga otomatis dipindahkan ke {$relocAddr} tanpa perlu daftar ulang." : "";
 
-        $msg = "Surat berhasil disahkan secara resmi oleh {$adminKelurahan}! Jadwal kedatangan warga telah ditetapkan ($jadwalHari, $jadwalTanggal pukul $jadwalWaktu)." . $extraReloc;
+        $msg = "Surat disahkan & masuk antrean Ambil Berkas! Jadwal kedatangan: $jadwalHari, $jadwalTanggal pukul $jadwalWaktu.{$queueInfo}" . $extraReloc;
+        $msgType = 'success';
+    } elseif ($action === 'mark_selesai' && $pengajuanId > 0) {
+        $stmt = $pdo->prepare("UPDATE pengajuan_surat SET status = 'selesai', tanggal_selesai = COALESCE(tanggal_selesai, NOW()), updated_at = NOW() WHERE id = ?");
+        $stmt->execute([$pengajuanId]);
+
+        $stmtUser = $pdo->prepare("SELECT user_id, nomor_surat, jenis_surat FROM pengajuan_surat WHERE id = ?");
+        $stmtUser->execute([$pengajuanId]);
+        $suratData = $stmtUser->fetch();
+        if ($suratData && !empty($suratData['nomor_surat'])) {
+            $pdo->prepare("UPDATE antrean_layanan SET status = 'selesai' WHERE layanan LIKE ? AND status IN ('menunggu', 'dipanggil')")
+                ->execute(['%' . $suratData['nomor_surat'] . '%']);
+        }
+        if ($suratData && !empty($suratData['user_id'])) {
+            createInAppNotification($pdo, (int)$suratData['user_id'], '✅ Pengambilan Berkas Selesai', "Berkas {$suratData['jenis_surat']} telah selesai diambil dan pelayanan dinyatakan selesai.", 'surat', $pengajuanId);
+        }
+        $pdo->prepare("INSERT INTO audit_log (pengajuan_id, action, actor_name, actor_role, notes, created_at) VALUES (?, 'COMPLETED_PICKUP', ?, 'kelurahan', 'Warga telah datang mengambil berkas. Status diubah menjadi Selesai.', NOW())")
+            ->execute([$pengajuanId, $actorName]);
+
+        $msg = "Pengajuan surat #{$pengajuanId} ditandai Selesai (berkas sudah diambil warga).";
         $msgType = 'success';
     } elseif ($action === 'reject' && $pengajuanId > 0) {
         $alasan = trim($_POST['alasan_penolakan'] ?? 'Persyaratan belum lengkap');
@@ -234,6 +265,8 @@ if ($filter === 'menunggu_kelurahan') {
     $sql .= " AND p.status IN ('menunggu_kelurahan', 'disetujui_rw', 'menunggu_kecamatan')";
 } elseif ($filter === 'menunggu_rt_rw') {
     $sql .= " AND p.status IN ('menunggu_rt', 'menunggu_rw', 'disetujui_rt')";
+} elseif ($filter === 'siap_diambil') {
+    $sql .= " AND p.status = 'siap_diambil'";
 } elseif ($filter === 'selesai') {
     $sql .= " AND p.status = 'selesai'";
 } elseif ($filter === 'ditolak') {
@@ -278,6 +311,9 @@ $selectedId = (int)($_GET['id'] ?? 0);
                 </a>
                 <a href="surat.php?filter=menunggu_rt_rw" class="btn btn-sm <?= ($filter === 'menunggu_rt_rw') ? 'btn-secondary' : 'btn-outline-secondary' ?>">
                     Proses RT/RW
+                </a>
+                <a href="surat.php?filter=siap_diambil" class="btn btn-sm <?= ($filter === 'siap_diambil') ? 'btn-info text-white fw-bold' : 'btn-outline-info' ?>">
+                    <i class="fa-solid fa-ticket me-1"></i>Ambil Berkas
                 </a>
                 <a href="surat.php?filter=selesai" class="btn btn-sm <?= ($filter === 'selesai') ? 'btn-success' : 'btn-outline-success' ?>">
                     <i class="fa-solid fa-check me-1"></i>Selesai (Resmi)
@@ -355,6 +391,8 @@ $selectedId = (int)($_GET['id'] ?? 0);
                                     echo '<span class="badge bg-primary-subtle text-primary">Menunggu RW</span>';
                                 } elseif ($st === 'menunggu_kelurahan' || $st === 'disetujui_rw' || $st === 'menunggu_kecamatan') {
                                     echo '<span class="badge bg-info-subtle text-info fw-bold">Menunggu Kelurahan</span>';
+                                } elseif ($st === 'siap_diambil') {
+                                    echo '<span class="badge bg-warning-subtle text-dark fw-bold"><i class="fa-solid fa-ticket me-1"></i>Ambil Berkas</span>';
                                 } elseif ($st === 'selesai') {
                                     echo '<span class="badge bg-success-subtle text-success"><i class="fa-solid fa-qrcode me-1"></i>Selesai (Resmi)</span>';
                                 } else {
@@ -446,7 +484,11 @@ $selectedId = (int)($_GET['id'] ?? 0);
                                                     <?php if ($st === 'selesai'): ?>
                                                         <span class="badge bg-success rounded-pill px-2 py-1">✓ Tahap 4</span>
                                                         <div class="fw-semibold mt-1">Kelurahan</div>
-                                                        <div class="text-success" style="font-size: 10px;">Disahkan (QR)</div>
+                                                        <div class="text-success" style="font-size: 10px;">Selesai (QR)</div>
+                                                    <?php elseif ($st === 'siap_diambil'): ?>
+                                                        <span class="badge bg-info text-white rounded-pill px-2 py-1">🎫 Tahap 4</span>
+                                                        <div class="fw-semibold mt-1">Kelurahan</div>
+                                                        <div class="text-info fw-bold" style="font-size: 10px;">Ambil Berkas</div>
                                                     <?php elseif (in_array($st, ['menunggu_kelurahan', 'disetujui_rw', 'menunggu_kecamatan'])): ?>
                                                         <span class="badge bg-primary rounded-pill px-2 py-1">⏳ Tahap 4</span>
                                                         <div class="fw-semibold mt-1">Kelurahan</div>
@@ -573,7 +615,15 @@ $selectedId = (int)($_GET['id'] ?? 0);
                                             </div>
                                         </div>
 
-                                        <?php if ($st === 'selesai'): ?>
+                                        <?php if ($st === 'siap_diambil'): ?>
+                                            <div class="alert alert-info d-flex align-items-center mb-3">
+                                                <i class="fa-solid fa-ticket fa-2x me-3"></i>
+                                                <div class="flex-grow-1">
+                                                    <div class="fw-bold">Ambil Berkas — Menunggu Kedatangan &amp; Panggilan Antrean Warga</div>
+                                                    <small>Token Keaslian: <strong><?= htmlspecialchars($row['qr_code_token']) ?></strong> · Jadwal: <?= htmlspecialchars($row['jadwal_hari_kedatangan'] ?? '-') ?>, <?= htmlspecialchars($row['jadwal_tanggal_kedatangan'] ?? '-') ?> (<?= htmlspecialchars($row['jadwal_waktu_kedatangan'] ?? '-') ?>)</small>
+                                                </div>
+                                            </div>
+                                        <?php elseif ($st === 'selesai'): ?>
                                             <div class="alert alert-success d-flex align-items-center mb-3">
                                                 <i class="fa-solid fa-circle-check fa-2x me-3"></i>
                                                 <div class="flex-grow-1">
@@ -617,6 +667,15 @@ $selectedId = (int)($_GET['id'] ?? 0);
                                                         </div>
                                                     </div>
 
+                                                    <div class="mb-2">
+                                                        <label class="form-label small fw-bold">Loket Pelayanan Tujuan</label>
+                                                        <select name="nomor_loket" class="form-select form-select-sm" required>
+                                                            <option value="1">Loket 1 - Administrasi Kependudukan (KTP / KK)</option>
+                                                            <option value="2" selected>Loket 2 - Surat Pengantar &amp; Rekomendasi</option>
+                                                            <option value="3">Loket 3 - Pengaduan, Konsultasi &amp; Khusus</option>
+                                                        </select>
+                                                    </div>
+
                                                     <div class="mb-3">
                                                         <label class="form-label small fw-bold">Catatan Pengambilan Berkas</label>
                                                         <input type="text" name="catatan_kelurahan" class="form-control form-control-sm" value="Harap membawa berkas asli &amp; fotokopi KK/KTP untuk pengambilan fisik." required>
@@ -644,7 +703,16 @@ $selectedId = (int)($_GET['id'] ?? 0);
                                                     <i class="fa-solid fa-stamp me-1"></i>Sahkan &amp; Jadwalkan
                                                 </button>
                                             <?php endif; ?>
-                                            <?php if ($st === 'selesai'): ?>
+                                            <?php if ($st === 'siap_diambil'): ?>
+                                                <form method="POST" action="surat.php" class="d-inline">
+                                                    <input type="hidden" name="action" value="mark_selesai">
+                                                    <input type="hidden" name="pengajuan_id" value="<?= $row['id'] ?>">
+                                                    <button type="submit" class="btn btn-primary btn-sm fw-bold">
+                                                        <i class="fa-solid fa-check-double me-1"></i>Tandai Selesai (Sudah Diambil)
+                                                    </button>
+                                                </form>
+                                            <?php endif; ?>
+                                            <?php if ($st === 'selesai' || $st === 'siap_diambil'): ?>
                                                 <a href="cetak_surat.php?id=<?= $row['id'] ?>" target="_blank" class="btn btn-success btn-sm fw-bold">
                                                     <i class="fa-solid fa-print me-1"></i>Cetak Surat F4 (PDF)
                                                 </a>
@@ -688,6 +756,7 @@ $selectedId = (int)($_GET['id'] ?? 0);
                                 <option value="menunggu_rt">Menunggu Ketua RT</option>
                                 <option value="menunggu_rw">Menunggu Ketua RW</option>
                                 <option value="menunggu_kelurahan" selected>Menunggu Pengesahan Kelurahan</option>
+                                <option value="siap_diambil">Ambil Berkas (Menunggu Dipanggil)</option>
                                 <option value="selesai">Selesai / Langsung Sah (QR)</option>
                             </select>
                         </div>
@@ -750,6 +819,7 @@ $selectedId = (int)($_GET['id'] ?? 0);
                                 <option value="menunggu_rt">Menunggu RT</option>
                                 <option value="menunggu_rw">Menunggu RW</option>
                                 <option value="menunggu_kelurahan">Menunggu Kelurahan</option>
+                                <option value="siap_diambil">Ambil Berkas (Menunggu Dipanggil)</option>
                                 <option value="selesai">Selesai (Resmi)</option>
                                 <option value="ditolak_kelurahan">Ditolak Kelurahan</option>
                             </select>
@@ -769,6 +839,14 @@ $selectedId = (int)($_GET['id'] ?? 0);
                         <div class="col-md-4">
                             <label class="form-label small fw-bold">Waktu Kedatangan</label>
                             <input type="text" name="jadwal_waktu" id="editSuratWaktu" class="form-control form-control-sm" placeholder="09:00 - 11:30 WITA">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-bold">Loket Pelayanan (Untuk Antrean Jika Selesai)</label>
+                            <select name="nomor_loket" id="editSuratLoket" class="form-select form-select-sm">
+                                <option value="1">Loket 1 - Administrasi Kependudukan (KTP / KK)</option>
+                                <option value="2" selected>Loket 2 - Surat Pengantar &amp; Rekomendasi</option>
+                                <option value="3">Loket 3 - Pengaduan, Konsultasi &amp; Khusus</option>
+                            </select>
                         </div>
                         <div class="col-12">
                             <label class="form-label small fw-bold">Catatan Kelurahan</label>

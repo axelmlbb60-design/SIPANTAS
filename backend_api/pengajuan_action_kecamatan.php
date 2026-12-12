@@ -39,7 +39,7 @@ try {
 
     if ($action === 'setujui') {
         $qrToken = 'SIPANTAS-' . date('Ymd') . '-' . str_pad($pengajuanId, 5, '0', STR_PAD_LEFT) . '-' . strtoupper(bin2hex(random_bytes(4)));
-        $newStatus = 'selesai';
+        $newStatus = 'siap_diambil';
 
         if (empty($jadwalTanggal)) {
             $jadwalTanggal = date('Y-m-d', strtotime('+1 weekday'));
@@ -70,25 +70,31 @@ try {
         ");
         $stmtUpdate->execute([$newStatus, $qrToken, $jadwalHari, $jadwalTanggal, $jadwalWaktu, $catatanKelurahan, $pengajuanId]);
 
+        $nomorLoket = isset($_POST['nomor_loket']) ? trim($_POST['nomor_loket']) : '2';
+        $tiketNo = ensureAutoQueueForApprovedLetter($pdo, $pengajuanId, $jadwalTanggal, $jadwalWaktu, $nomorLoket);
+        $queueInfo = $tiketNo ? " Nomor Antrean: $tiketNo (Loket $nomorLoket)." : "";
+
         // Audit log
         $stmtLog = $pdo->prepare("INSERT INTO audit_log (pengajuan_id, action, actor_name, actor_role, notes, created_at) VALUES (?, 'APPROVED_KELURAHAN', ?, 'kelurahan', ?, NOW())");
-        $notes = "Surat telah disetujui & disahkan Kelurahan. Jadwal pengambilan: $jadwalHari, $jadwalTanggal ($jadwalWaktu). Token QR: $qrToken";
+        $notes = "Surat telah disetujui & disahkan Kelurahan. Jadwal pengambilan: $jadwalHari, $jadwalTanggal ($jadwalWaktu).{$queueInfo} Token QR: $qrToken";
         $stmtLog->execute([$pengajuanId, $petugasNama, $notes]);
 
         // Notifikasi ke warga
-        $notifBody = "Surat {$current['nomor_surat']} ({$current['jenis_surat']}) telah disahkan Kelurahan! Jadwal kedatangan Anda: Hari $jadwalHari, tanggal $jadwalTanggal pukul $jadwalWaktu di Kantor Kelurahan Laikang.";
-        createInAppNotification($pdo, $current['user_id'], "🎉 Surat Selesai & Jadwal Kedatangan Ditetapkan", $notifBody, 'surat', $pengajuanId);
+        $notifBody = "Surat {$current['nomor_surat']} ({$current['jenis_surat']}) telah disahkan Kelurahan! Jadwal kedatangan Anda: Hari $jadwalHari, tanggal $jadwalTanggal pukul $jadwalWaktu di Kantor Kelurahan Laikang.{$queueInfo}";
+        createInAppNotification($pdo, $current['user_id'], "🎉 Surat Selesai & Nomor Antrean Terbit", $notifBody, 'surat', $pengajuanId);
 
         // Otomatis pindahkan alamat & wilayah warga jika ini permohonan Pindah Domisili
         $relocatedAddress = processAutoRelocation($pdo, $pengajuanId, $petugasNama);
 
-        responseJson(true, $relocatedAddress ? "Surat pindah domisili disahkan & alamat warga otomatis dipindahkan ke: $relocatedAddress" : "Surat resmi berhasil disetujui dan jadwal kedatangan warga telah ditetapkan", [
+        responseJson(true, $relocatedAddress ? "Surat pindah domisili disahkan & alamat warga otomatis dipindahkan ke: $relocatedAddress.{$queueInfo}" : "Surat resmi berhasil disetujui, jadwal & nomor antrean warga telah ditetapkan.{$queueInfo}", [
             'pengajuan_id' => $pengajuanId,
             'status' => $newStatus,
             'qr_code_token' => $qrToken,
             'jadwal_hari' => $jadwalHari,
             'jadwal_tanggal' => $jadwalTanggal,
             'jadwal_waktu' => $jadwalWaktu,
+            'nomor_tiket' => $tiketNo,
+            'nomor_loket' => $nomorLoket,
             'catatan_kelurahan' => $catatanKelurahan,
             'relocated_address' => $relocatedAddress
         ]);

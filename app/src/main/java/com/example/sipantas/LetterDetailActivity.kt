@@ -117,6 +117,10 @@ class LetterDetailActivity : AppCompatActivity() {
                 tvStatus.text = "Menunggu Kelurahan"
                 tvStatus.setTextColor(ContextCompat.getColor(this, R.color.status_info))
             }
+            "siap_diambil" -> {
+                tvStatus.text = "Ambil Berkas (Menunggu Dipanggil)"
+                tvStatus.setTextColor(ContextCompat.getColor(this, R.color.brand_primary))
+            }
             "selesai" -> {
                 tvStatus.text = "Selesai (Resmi)"
                 tvStatus.setTextColor(ContextCompat.getColor(this, R.color.status_success))
@@ -155,7 +159,7 @@ class LetterDetailActivity : AppCompatActivity() {
         val btnVerify = findViewById<MaterialButton>(R.id.btn_verify_authenticity)
         val btnOfficialLetter = findViewById<MaterialButton>(R.id.btn_view_official_letter)
 
-        if (item.status == "selesai" && !item.qrCodeToken.isNullOrBlank()) {
+        if (item.status in listOf("siap_diambil", "selesai") && !item.qrCodeToken.isNullOrBlank()) {
             cardQr.visibility = View.VISIBLE
             tvQrToken.text = item.qrCodeToken
             val bitmap = QrHelper.generateQrBitmap(item.qrCodeToken)
@@ -171,7 +175,7 @@ class LetterDetailActivity : AppCompatActivity() {
         }
 
         // Tombol Format Dokumen Resmi Sesuai Gambar
-        if (item.status == "selesai" || sessionManager.getRole() in listOf("rt", "rw", "rtrw", "kelurahan", "kecamatan")) {
+        if (item.status in listOf("siap_diambil", "selesai") || sessionManager.getRole() in listOf("rt", "rw", "rtrw", "kelurahan", "kecamatan")) {
             btnOfficialLetter?.visibility = View.VISIBLE
             btnOfficialLetter?.setOnClickListener {
                 val intent = android.content.Intent(this, OfficialLetterActivity::class.java).apply {
@@ -352,6 +356,20 @@ class LetterDetailActivity : AppCompatActivity() {
                 tvStep4Badge.setTextColor(ContextCompat.getColor(this, R.color.status_info))
                 tvStep4Sub.text = "Pemeriksaan"
                 tvStep4Sub.setTextColor(ContextCompat.getColor(this, R.color.status_info))
+            }
+            "siap_diambil" -> {
+                tvStep2Badge.text = "✓"
+                tvStep2Badge.setTextColor(ContextCompat.getColor(this, R.color.status_success))
+                tvStep2Sub.text = "Disetujui"
+
+                tvStep3Badge.text = "✓"
+                tvStep3Badge.setTextColor(ContextCompat.getColor(this, R.color.status_success))
+                tvStep3Sub.text = "Disetujui"
+
+                tvStep4Badge.text = "🎫"
+                tvStep4Badge.setTextColor(ContextCompat.getColor(this, R.color.brand_primary))
+                tvStep4Sub.text = "Ambil Berkas"
+                tvStep4Sub.setTextColor(ContextCompat.getColor(this, R.color.brand_primary))
             }
             "selesai" -> {
                 tvStep2Badge.text = "✓"

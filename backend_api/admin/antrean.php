@@ -35,11 +35,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $pdo->prepare("UPDATE antrean_layanan SET status = 'selesai' WHERE id = ?");
         $stmt->execute([$antreanId]);
 
-        $stmtA = $pdo->prepare("SELECT nomor_tiket, user_id FROM antrean_layanan WHERE id = ?");
+        $stmtA = $pdo->prepare("SELECT nomor_tiket, user_id, layanan FROM antrean_layanan WHERE id = ?");
         $stmtA->execute([$antreanId]);
         $rowA = $stmtA->fetch();
         if ($rowA && !empty($rowA['user_id'])) {
             createInAppNotification($pdo, (int)$rowA['user_id'], "✅ Layanan Antrean Selesai", "Pelayanan untuk nomor antrean {$rowA['nomor_tiket']} telah selesai.", 'antrean', $antreanId);
+
+            // Jika antrean terhubung dengan pengajuan_surat (siap_diambil), ubah status surat menjadi selesai
+            if (!empty($rowA['layanan']) && preg_match('/\(([A-Z0-9\-]+)\)/', $rowA['layanan'], $m)) {
+                $nomorSuratRef = $m[1];
+                $updSurat = $pdo->prepare("UPDATE pengajuan_surat SET status = 'selesai', tanggal_selesai = COALESCE(tanggal_selesai, NOW()), updated_at = NOW() WHERE nomor_surat = ? AND status = 'siap_diambil'");
+                $updSurat->execute([$nomorSuratRef]);
+            }
         }
 
         $msg = "Layanan antrean berhasil diselesaikan.";

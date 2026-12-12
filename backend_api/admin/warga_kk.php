@@ -158,6 +158,25 @@ $sql .= " ORDER BY id DESC";
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $wargaList = $stmt->fetchAll();
+
+// Ambil hanya RW yang sudah memiliki akun pejabat aktif
+$rwOptions = $pdo->query("
+    SELECT DISTINCT rw.id, rw.nomor_rw
+    FROM users u
+    INNER JOIN wilayah_rw rw ON u.rw_id = rw.id
+    WHERE LOWER(u.role) IN ('rw', 'rtrw') AND u.status_akun = 'aktif'
+    ORDER BY rw.nomor_rw ASC
+")->fetchAll(PDO::FETCH_ASSOC);
+
+// Ambil hanya RT yang sudah memiliki akun pejabat aktif
+$rtOptions = $pdo->query("
+    SELECT DISTINCT rt.id, rt.nomor_rt, rt.rw_id, rw.nomor_rw
+    FROM users u
+    INNER JOIN wilayah_rt rt ON u.rt_id = rt.id
+    LEFT JOIN wilayah_rw rw ON rt.rw_id = rw.id
+    WHERE LOWER(u.role) IN ('rt', 'rtrw') AND u.status_akun = 'aktif'
+    ORDER BY rw.nomor_rw ASC, rt.nomor_rt ASC
+")->fetchAll(PDO::FETCH_ASSOC);
 ?>
 
 <?php if (!empty($msg)): ?>
@@ -416,19 +435,33 @@ $wargaList = $stmt->fetchAll();
 
                         <div class="col-md-6">
                             <label class="form-label small fw-bold">Nomor RT</label>
-                            <select name="rt_nomor" class="form-select form-select-sm">
-                                <option value="01" selected>RT 01</option>
-                                <option value="02">RT 02</option>
-                                <option value="03">RT 03</option>
+                            <select name="rt_nomor" id="modalSelectRt" class="form-select form-select-sm" required>
+                                <?php if (empty($rtOptions)): ?>
+                                    <option value="">Belum ada akun RT aktif</option>
+                                <?php else: ?>
+                                    <?php foreach ($rtOptions as $rtOpt): ?>
+                                        <option value="<?= htmlspecialchars($rtOpt['nomor_rt']) ?>" data-rw="<?= htmlspecialchars($rtOpt['nomor_rw'] ?? '') ?>">
+                                            RT <?= htmlspecialchars($rtOpt['nomor_rt']) ?><?= !empty($rtOpt['nomor_rw']) ? ' (RW ' . htmlspecialchars($rtOpt['nomor_rw']) . ')' : '' ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
                             </select>
+                            <div class="form-text" style="font-size: 11px;">Hanya menampilkan RT yang sudah memiliki akun aktif.</div>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label small fw-bold">Nomor RW</label>
-                            <select name="rw_nomor" class="form-select form-select-sm">
-                                <option value="03" selected>RW 03</option>
-                                <option value="02">RW 02</option>
-                                <option value="01">RW 01</option>
+                            <select name="rw_nomor" id="modalSelectRw" class="form-select form-select-sm" required>
+                                <?php if (empty($rwOptions)): ?>
+                                    <option value="">Belum ada akun RW aktif</option>
+                                <?php else: ?>
+                                    <?php foreach ($rwOptions as $rwOpt): ?>
+                                        <option value="<?= htmlspecialchars($rwOpt['nomor_rw']) ?>">
+                                            RW <?= htmlspecialchars($rwOpt['nomor_rw']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
                             </select>
+                            <div class="form-text" style="font-size: 11px;">Hanya menampilkan RW yang sudah memiliki akun aktif.</div>
                         </div>
 
                         <div class="col-md-6">
@@ -596,6 +629,36 @@ function editWargaModal(data) {
     var myModal = new bootstrap.Modal(document.getElementById('modalEditWarga'));
     myModal.show();
 }
+
+function filterModalRtByRw() {
+    var rwSelect = document.getElementById('modalSelectRw');
+    var rtSelect = document.getElementById('modalSelectRt');
+    if (!rwSelect || !rtSelect) return;
+
+    var selectedRw = rwSelect.value;
+    var firstVisible = null;
+    Array.prototype.forEach.call(rtSelect.options, function(opt) {
+        var optRw = opt.getAttribute('data-rw') || '';
+        if (!opt.value) return;
+        var match = (!selectedRw || !optRw || optRw === selectedRw);
+        opt.hidden = !match;
+        opt.disabled = !match;
+        if (match && !firstVisible) {
+            firstVisible = opt;
+        }
+    });
+    if (firstVisible && (!rtSelect.selectedOptions.length || rtSelect.selectedOptions[0].disabled)) {
+        rtSelect.value = firstVisible.value;
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    var rwSelect = document.getElementById('modalSelectRw');
+    if (rwSelect) {
+        rwSelect.addEventListener('change', filterModalRtByRw);
+        filterModalRtByRw();
+    }
+});
 </script>
 
 <?php require_once __DIR__ . '/footer.php'; ?>

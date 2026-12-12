@@ -51,7 +51,10 @@ interface ApiService {
     @GET("get_wilayah.php")
     fun getWilayah(
         @Query("type") type: String,
-        @Query("parent_id") parentId: Int? = null
+        @Query("parent_id") parentId: Int? = null,
+        @Query("rw_id") rwId: Int? = null,
+        @Query("kelurahan_id") kelurahanId: Int? = null,
+        @Query("only_active_accounts") onlyActiveAccounts: Int? = null
     ): Call<ApiResponse<List<WilayahItem>>>
 
     // Pengajuan Surat

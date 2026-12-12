@@ -523,4 +523,76 @@ function notifyKetuaRtWargaVerifikasi($pdo, $rtId, $rwId, $rtNomor, $rwNomor, $t
     return notifyOfficerByWilayah($pdo, 'rt', $rtId, $rwId, $rtNomor, $rwNomor, $title, $body, 'warga_verifikasi', $referenceId);
 }
 
+/**
+ * Otomatis membuat / memperbarui tiket antrean di tabel antrean_layanan saat surat disahkan Kelurahan ('selesai'),
+ * sehingga warga langsung mendapatkan nomor antrean (misal B-001) dan muncul di Antrean Loket Pelayanan.
+ */
+function ensureAutoQueueForApprovedLetter($pdo, $pengajuanId, $jadwalTanggal = null, $jadwalWaktu = null, $nomorLoket = null) {
+    ensureAntreanUniqueIndex($pdo);
+
+    $stmt = $pdo->prepare("
+        SELECT id, user_id, nomor_surat, jenis_surat, jadwal_tanggal_kedatangan, jadwal_waktu_kedatangan
+        FROM pengajuan_surat
+        WHERE id = ?
+        LIMIT 1
+    ");
+    $stmt->execute([$pengajuanId]);
+    $surat = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$surat || empty($surat['user_id'])) {
+        return null;
+    }
+
+    $tanggal = !empty($jadwalTanggal)
+        ? $jadwalTanggal
+        : (!empty($surat['jadwal_tanggal_kedatangan']) ? $surat['jadwal_tanggal_kedatangan'] : date('Y-m-d'));
+    $sesi = !empty($jadwalWaktu)
+        ? $jadwalWaktu
+        : (!empty($surat['jadwal_waktu_kedatangan']) ? $surat['jadwal_waktu_kedatangan'] : '09:00 - 11:30 WITA');
+
+    $loketVal = ($nomorLoket !== null && trim((string)$nomorLoket) !== '') ? trim((string)$nomorLoket) : '2';
+    $refTag = !empty($surat['nomor_surat']) ? $surat['nomor_surat'] : ('ID-' . $pengajuanId);
+    $layananLabel = $surat['jenis_surat'] . " (" . $refTag . ")";
+
+    // Cek apakah tiket antrean untuk surat ini sudah pernah dibuat
+    $chk = $pdo->prepare("SELECT id, nomor_tiket FROM antrean_layanan WHERE user_id = ? AND layanan LIKE ? LIMIT 1");
+    $chk->execute([(int)$surat['user_id'], '%' . $refTag . '%']);
+    $existing = $chk->fetch(PDO::FETCH_ASSOC);
+
+    if ($existing) {
+        $upd = $pdo->prepare("
+            UPDATE antrean_layanan
+            SET tanggal = ?, sesi = ?, nomor_loket = ?, layanan = ?
+            WHERE id = ?
+        ");
+        $upd->execute([$tanggal, $sesi, $loketVal, $layananLabel, (int)$existing['id']]);
+        return $existing['nomor_tiket'];
+    }
+
+    // Kategori prefix sesuai loket: 1 -> A (KTP/KK), 2 -> B (Surat Pengantar), 3 -> C (Pengaduan/Khusus)
+    $prefix = ($loketVal === '1') ? 'A' : (($loketVal === '3') ? 'C' : 'B');
+    $cntStmt = $pdo->prepare("SELECT COUNT(*) FROM antrean_layanan WHERE tanggal = ? AND nomor_tiket LIKE ?");
+    $cntStmt->execute([$tanggal, $prefix . '-%']);
+    $num = (int)$cntStmt->fetchColumn() + 1;
+    $tiket = $prefix . '-' . str_pad($num, 3, '0', STR_PAD_LEFT);
+
+    while (true) {
+        $dup = $pdo->prepare("SELECT id FROM antrean_layanan WHERE tanggal = ? AND nomor_tiket = ? LIMIT 1");
+        $dup->execute([$tanggal, $tiket]);
+        if (!$dup->fetch()) {
+            break;
+        }
+        $num++;
+        $tiket = $prefix . '-' . str_pad($num, 3, '0', STR_PAD_LEFT);
+    }
+
+    $ins = $pdo->prepare("
+        INSERT INTO antrean_layanan (user_id, nomor_tiket, tanggal, sesi, nomor_loket, status, layanan, created_at)
+        VALUES (?, ?, ?, ?, ?, 'menunggu', ?, NOW())
+    ");
+    $ins->execute([(int)$surat['user_id'], $tiket, $tanggal, $sesi, $loketVal, $layananLabel]);
+
+    return $tiket;
+}
+
+
 

@@ -6,8 +6,13 @@ Dengan SIPANTAS, warga dapat mengajukan permohonan berbagai jenis surat kependud
 
 * **Repositori Resmi GitHub:** [https://github.com/axelmlbb60-design/SIPANTAS](https://github.com/axelmlbb60-design/SIPANTAS)
 * **Branch Utama:** `main`
-* **Berkas Installer Aplikasi (Android):** [Unduh APK Debug (11.3 MB)](app/build/outputs/apk/debug/app-debug.apk)
-* **Akses Portal Web Admin & Kelurahan:** `http://localhost/api_sipantas/admin/login.php` (atau `http://192.168.1.6/api_sipantas/admin/login.php`)
+* **Berkas Installer Aplikasi (Android):** [Unduh APK Terbaru (app-debug.apk, 11.4 MB)](https://github.com/axelmlbb60-design/SIPANTAS/raw/main/app/build/outputs/apk/debug/app-debug.apk)
+* **Akses Portal Web Admin & Kelurahan:** `http://localhost/api_sipantas/admin/login.php` (atau `http://192.168.1.18/api_sipantas/admin/login.php`)
+
+### 📲 Scan QR Code untuk Unduh APK Android
+<p align="center">
+  <img src="docs/qr_download_apk.png" alt="QR Code Download APK SIPANTAS" width="260" />
+</p>
 
 ---
 

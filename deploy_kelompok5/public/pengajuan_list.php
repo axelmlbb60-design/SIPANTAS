@@ -50,7 +50,7 @@ try {
             $whereClauses[] = "p.status = ?";
             $params[] = $status;
         } else {
-            $whereClauses[] = "p.status IN ('menunggu_rt', 'menunggu_rw', 'menunggu_kelurahan', 'menunggu_kecamatan', 'selesai', 'ditolak_rt')";
+            $whereClauses[] = "p.status IN ('menunggu_rt', 'menunggu_rw', 'menunggu_kelurahan', 'menunggu_kecamatan', 'siap_diambil', 'selesai', 'ditolak_rt')";
         }
     } elseif ($role === 'rw') {
         if ($officerRwId > 0) {
@@ -61,7 +61,7 @@ try {
             $whereClauses[] = "p.status = ?";
             $params[] = $status;
         } else {
-            $whereClauses[] = "p.status IN ('menunggu_rw', 'menunggu_kelurahan', 'menunggu_kecamatan', 'selesai', 'ditolak_rw')";
+            $whereClauses[] = "p.status IN ('menunggu_rw', 'menunggu_kelurahan', 'menunggu_kecamatan', 'siap_diambil', 'selesai', 'ditolak_rw')";
         }
     } elseif ($role === 'rtrw') {
         if ($officerRtId > 0) {
@@ -81,7 +81,7 @@ try {
                 $params[] = $status;
             }
         } else {
-            $whereClauses[] = "p.status IN ('menunggu_kelurahan', 'menunggu_kecamatan', 'selesai', 'ditolak_kelurahan', 'ditolak_kecamatan')";
+            $whereClauses[] = "p.status IN ('menunggu_kelurahan', 'menunggu_kecamatan', 'siap_diambil', 'selesai', 'ditolak_kelurahan', 'ditolak_kecamatan')";
         }
     }
 

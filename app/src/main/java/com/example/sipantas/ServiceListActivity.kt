@@ -248,6 +248,7 @@ class ServiceListActivity : AppCompatActivity() {
     private fun setupServiceCatalog() {
         val letterMap = mapOf(
             R.id.item_surat_1 to "Surat Keterangan Berdomisili/KTP Sementara",
+            R.id.item_surat_pindah_domisili to "Surat Keterangan Pindah Domisili",
             R.id.item_surat_4 to "Surat Pengantar Penerbitan Keterangan Berkelakuan Baik (SKCK)",
             R.id.item_surat_5 to "Surat Pengantar Belum Pernah Menikah",
             R.id.item_surat_6 to "Surat Pengantar untuk Menikah",
