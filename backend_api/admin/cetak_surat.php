@@ -17,14 +17,14 @@ if ($id <= 0) {
 $stmt = $pdo->prepare("
     SELECT p.*, u.nama_lengkap, u.nik, u.no_kk, u.tempat_lahir, u.tanggal_lahir, 
            u.agama, u.status_kawin, u.pekerjaan, u.alamat_ktp, u.alamat_domisili,
-           u.rt_id, u.rw_id, u.kota, u.provinsi,
+           u.rt_id, u.rw_id, u.kelurahan_id, u.kecamatan_id, u.kota, u.provinsi,
            rt.nomor_rt, rw.nomor_rw, k.nama as nama_kecamatan, l.nama as nama_kelurahan
     FROM pengajuan_surat p
     LEFT JOIN users u ON p.user_id = u.id
-    LEFT JOIN wilayah_kecamatan k ON u.kecamatan_id = k.id
-    LEFT JOIN wilayah_kelurahan l ON u.kelurahan_id = l.id
-    LEFT JOIN wilayah_rt rt ON u.rt_id = rt.id
-    LEFT JOIN wilayah_rw rw ON u.rw_id = rw.id
+    LEFT JOIN wilayah_kecamatan k ON COALESCE(p.asal_kecamatan_id, u.kecamatan_id) = k.id
+    LEFT JOIN wilayah_kelurahan l ON COALESCE(p.asal_kelurahan_id, u.kelurahan_id) = l.id
+    LEFT JOIN wilayah_rt rt ON COALESCE(p.asal_rt_id, u.rt_id) = rt.id
+    LEFT JOIN wilayah_rw rw ON COALESCE(p.asal_rw_id, u.rw_id) = rw.id
     WHERE p.id = ?
 ");
 $stmt->execute([$id]);
@@ -34,33 +34,38 @@ if (!$surat) {
     die("Data surat pengantar tidak ditemukan.");
 }
 
-$rt = $surat['nomor_rt'] ?: '01';
-$rw = $surat['nomor_rw'] ?: '03';
-$rawKel = !empty($surat['nama_kelurahan']) ? $surat['nama_kelurahan'] : 'Laikang';
-$rawKec = !empty($surat['nama_kecamatan']) ? $surat['nama_kecamatan'] : 'Biringkanaya';
+$rt = !empty($surat['asal_rt']) ? $surat['asal_rt'] : ($surat['nomor_rt'] ?: '01');
+$rw = !empty($surat['asal_rw']) ? $surat['asal_rw'] : ($surat['nomor_rw'] ?: '03');
+$signerRtId = !empty($surat['asal_rt_id']) ? $surat['asal_rt_id'] : $surat['rt_id'];
+$signerRwId = !empty($surat['asal_rw_id']) ? $surat['asal_rw_id'] : $surat['rw_id'];
+$signerKelId = !empty($surat['asal_kelurahan_id']) ? $surat['asal_kelurahan_id'] : $surat['kelurahan_id'];
+$alamatAsalSurat = !empty($surat['asal_alamat']) ? $surat['asal_alamat'] : ($surat['alamat_domisili'] ?? $surat['alamat_ktp'] ?? 'Jl. Paccerakkang No. 12');
+
+$rawKel = !empty($surat['asal_kelurahan']) ? $surat['asal_kelurahan'] : (!empty($surat['nama_kelurahan']) ? $surat['nama_kelurahan'] : 'Laikang');
+$rawKec = !empty($surat['asal_kecamatan']) ? $surat['asal_kecamatan'] : (!empty($surat['nama_kecamatan']) ? $surat['nama_kecamatan'] : 'Biringkanaya');
 $kelurahan = (stripos($rawKel, 'kelurahan') === false) ? 'Kelurahan ' . $rawKel : $rawKel;
 $kecamatan = (stripos($rawKec, 'kecamatan') === false) ? 'Kecamatan ' . $rawKec : $rawKec;
-$kota = !empty($surat['kota']) ? $surat['kota'] : 'Kota Makassar';
+$kota = !empty($surat['asal_kota']) ? $surat['asal_kota'] : (!empty($surat['kota']) ? $surat['kota'] : 'Kota Makassar');
+$kotaSingkat = trim(preg_replace('/^(kota|kabupaten|kab\.?)\s+/i', '', $kota)) ?: 'Makassar';
 
-// Pejabat RT, RW, Lurah dinamis dari DB jika tersedia
+// Pejabat RT, RW, Lurah dinamis dari DB jika tersedia (untuk Pindah Domisili gunakan RT/RW/Kelurahan asal sebelum pindah)
 $namaRt = 'DAHLIA';
-if (!empty($surat['rt_id'])) {
+if (!empty($signerRtId)) {
     $qRt = $pdo->prepare("SELECT nama_lengkap FROM users WHERE role IN ('rt','rtrw') AND rt_id = ? LIMIT 1");
-    $qRt->execute([$surat['rt_id']]);
+    $qRt->execute([$signerRtId]);
     $rowRt = $qRt->fetchColumn();
     if ($rowRt) $namaRt = strtoupper(preg_replace('/\s*\(.*?\)\s*/', '', $rowRt));
 }
 
 $namaRw = 'IR. MUH TAMRIN';
-if (!empty($surat['rw_id'])) {
+if (!empty($signerRwId)) {
     $qRw = $pdo->prepare("SELECT nama_lengkap FROM users WHERE role IN ('rw','rtrw') AND rw_id = ? LIMIT 1");
-    $qRw->execute([$surat['rw_id']]);
+    $qRw->execute([$signerRwId]);
     $rowRw = $qRw->fetchColumn();
     if ($rowRw) $namaRw = strtoupper(preg_replace('/\s*\(.*?\)\s*/', '', $rowRw));
 }
 
-$qLurah = $pdo->query("SELECT nama_lengkap FROM users WHERE role IN ('kelurahan','kecamatan') ORDER BY id ASC LIMIT 1")->fetchColumn();
-$namaLurah = $qLurah ? preg_replace('/\s*\(.*?\)\s*/', '', $qLurah) : 'Drs. H. Mulyadi';
+$namaLurah = getKelurahanOfficerName($pdo, $signerKelId, 'Drs. H. Mulyadi');
 
 $tahun = date('Y');
 $romawiList = [1=>'I',2=>'II',3=>'III',4=>'IV',5=>'V',6=>'VI',7=>'VII',8=>'VIII',9=>'IX',10=>'X',11=>'XI',12=>'XII'];
@@ -315,14 +320,14 @@ $qrUrl = "https://quickchart.io/qr?text=" . urlencode($qrToken) . "&size=150";
         <tr>
             <td>Alamat</td>
             <td>:</td>
-            <td style="text-align: justify;"><?= htmlspecialchars($surat['alamat_domisili'] ?? $surat['alamat_ktp'] ?? 'Jl. Paccerakkang No. 12') ?></td>
+            <td style="text-align: justify;"><?= htmlspecialchars($alamatAsalSurat) ?></td>
         </tr>
-        <?php if (!empty($surat['pindah_kelurahan'])): ?>
+        <?php if (!empty($surat['pindah_kelurahan']) || !empty($surat['pindah_alamat_jalan'])): ?>
         <tr>
             <td>Tujuan Pindah</td>
             <td>:</td>
             <td style="text-align: justify;">
-                <?= htmlspecialchars($surat['pindah_alamat_jalan'] ?: '-') ?>, RT <?= htmlspecialchars($surat['pindah_rt'] ?: '-') ?> / RW <?= htmlspecialchars($surat['pindah_rw'] ?: '-') ?>, Kel. <?= htmlspecialchars($surat['pindah_kelurahan']) ?>, Kec. <?= htmlspecialchars($surat['pindah_kecamatan']) ?>, <?= htmlspecialchars($surat['pindah_kota']) ?>, Prov. <?= htmlspecialchars($surat['pindah_provinsi']) ?>
+                <?= htmlspecialchars($surat['pindah_alamat_jalan'] ?: '-') ?>, RT <?= htmlspecialchars($surat['pindah_rt'] ?: '-') ?> / RW <?= htmlspecialchars($surat['pindah_rw'] ?: '-') ?>, Kel. <?= htmlspecialchars($surat['pindah_kelurahan'] ?: '-') ?>, Kec. <?= htmlspecialchars($surat['pindah_kecamatan'] ?: '-') ?>, <?= htmlspecialchars($surat['pindah_kota'] ?: '-') ?>, Prov. <?= htmlspecialchars($surat['pindah_provinsi'] ?: '-') ?>
             </td>
         </tr>
         <?php endif; ?>
@@ -373,7 +378,7 @@ $qrUrl = "https://quickchart.io/qr?text=" . urlencode($qrToken) . "&size=150";
                 <strong><?= htmlspecialchars($namaRw) ?></strong>
             </td>
             <td>
-                Makassar, <?= date('d F Y') ?><br>
+                <?= htmlspecialchars($kotaSingkat) ?>, <?= date('d F Y') ?><br>
                 <strong>KETUA RT <?= htmlspecialchars($rt) ?></strong>
                 <div style="height: 62px; margin: 4px 0; display: flex; align-items: center; justify-content: center;">
                     <?php if (!empty($surat['tanda_tangan_rt'])): ?>

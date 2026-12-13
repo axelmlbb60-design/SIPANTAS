@@ -235,10 +235,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
 
             <div class="mb-4">
-                <div class="d-flex justify-content-between align-items-center">
-                    <label class="form-label small fw-semibold text-secondary mb-1">Kata Sandi</label>
-                    <span class="text-muted" style="font-size: 11px;">Default: admin123</span>
-                </div>
+                <label class="form-label small fw-semibold text-secondary mb-1">Kata Sandi</label>
                 <div class="input-group">
                     <span class="input-group-text bg-light border-end-0 text-secondary"><i class="fa-solid fa-lock"></i></span>
                     <input type="password" name="password" id="inputPassword" class="form-control bg-light border-start-0 border-end-0" placeholder="••••••••" required>
@@ -252,45 +249,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <i class="fa-solid fa-right-to-bracket me-2"></i>Masuk sebagai Admin Sistem
             </button>
         </form>
-
-        <!-- Quick 1-Click Login Section -->
-        <div class="text-center my-3 position-relative">
-            <hr class="text-muted opacity-25">
-            <span class="bg-white px-3 text-muted small fw-semibold position-absolute top-50 start-50 translate-middle">
-                Masuk Cepat (1-Klik)
-            </span>
-        </div>
-
-        <div class="d-flex flex-column gap-2 mt-2">
-            <!-- 1-Click Admin -->
-            <div class="demo-pill d-flex align-items-center justify-content-between" onclick="quickLogin('admin', 'admin123', 'admin')">
-                <div class="d-flex align-items-center">
-                    <div class="bg-primary-subtle text-primary rounded-circle p-2 me-3 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
-                        <i class="fa-solid fa-user-shield"></i>
-                    </div>
-                    <div>
-                        <div class="fw-semibold small text-dark">Administrator Sistem</div>
-                        <div class="text-primary fw-medium" style="font-size: 10.5px;">Kelurahan Laikang · Kecamatan Biringkanaya</div>
-                        <div class="text-muted" style="font-size: 11px;">User: <code>admin</code> · Sandi: <code>admin123</code></div>
-                    </div>
-                </div>
-                <span class="badge bg-primary text-white small px-2 py-1"><i class="fa-solid fa-bolt me-1"></i>Pilih</span>
-            </div>
-
-            <!-- 1-Click Kelurahan -->
-            <div class="demo-pill d-flex align-items-center justify-content-between" onclick="quickLogin('kelurahan', 'kelurahan123', 'kelurahan')">
-                <div class="d-flex align-items-center">
-                    <div class="bg-success-subtle text-success rounded-circle p-2 me-3 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
-                        <i class="fa-solid fa-landmark"></i>
-                    </div>
-                    <div>
-                        <div class="fw-semibold small text-dark">Petugas Kelurahan</div>
-                        <div class="text-muted" style="font-size: 11px;">User: <code>kelurahan</code> · Sandi: <code>kelurahan123</code></div>
-                    </div>
-                </div>
-                <span class="badge bg-success text-white small px-2 py-1"><i class="fa-solid fa-bolt me-1"></i>Pilih</span>
-            </div>
-        </div>
 
         <div class="text-center mt-4 pt-2 border-top">
             <small class="text-muted" style="font-size: 11px;">
@@ -335,12 +293,6 @@ function switchRole(role) {
         inputUsername.placeholder = 'kelurahan';
         btnSubmit.innerHTML = '<i class="fa-solid fa-right-to-bracket me-2"></i>Masuk sebagai Petugas Kelurahan';
     }
-}
-
-function quickLogin(user, pass, role) {
-    switchRole(role);
-    document.getElementById('inputUsername').value = user;
-    document.getElementById('inputPassword').value = pass;
 }
 
 function togglePass() {

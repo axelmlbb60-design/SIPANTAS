@@ -109,12 +109,17 @@ try {
             $nomorSurat = 'PINDAH-' . date('ymd') . '-' . str_pad($userId, 3, '0', STR_PAD_LEFT) . '-' . strtoupper(substr(bin2hex(random_bytes(2)), 0, 4));
             $keperluanText = "Pindah domisili ke: {$alamatTujuan}" . ($alasanPindah !== '' ? ". Alasan: {$alasanPindah}" : "");
 
+            // Snapshot origin RT/RW, Kelurahan/Kecamatan/Kota & address at submission time
+            $origin = buildOriginSnapshotData($pdo, $user);
+
             $stmtSurat = $pdo->prepare("
                 INSERT INTO pengajuan_surat
                 (user_id, nomor_surat, jenis_surat, keperluan, tujuan_wilayah,
                  pindah_alamat_jalan, pindah_rt, pindah_rw, pindah_kelurahan, pindah_kecamatan, pindah_kota, pindah_provinsi, pindah_alasan,
+                 asal_alamat, asal_rt, asal_rw, asal_rt_id, asal_rw_id,
+                 asal_kelurahan, asal_kecamatan, asal_kota, asal_provinsi, asal_kelurahan_id, asal_kecamatan_id,
                  dokumen_lampiran, status, created_at, updated_at)
-                VALUES (?, ?, 'Surat Keterangan Pindah Domisili', ?, 'ktp_asli', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'menunggu_rt', NOW(), NOW())
+                VALUES (?, ?, 'Surat Keterangan Pindah Domisili', ?, 'ktp_asli', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'menunggu_rt', NOW(), NOW())
             ");
             $stmtSurat->execute([
                 $userId,
@@ -128,6 +133,17 @@ try {
                 $kotaTujuan ?: null,
                 $provTujuan ?: null,
                 $alasanPindah ?: null,
+                $origin['asal_alamat'],
+                $origin['asal_rt'],
+                $origin['asal_rw'],
+                $origin['asal_rt_id'],
+                $origin['asal_rw_id'],
+                $origin['asal_kelurahan'],
+                $origin['asal_kecamatan'],
+                $origin['asal_kota'],
+                $origin['asal_provinsi'],
+                $origin['asal_kelurahan_id'],
+                $origin['asal_kecamatan_id'],
                 $dokumenPath
             ]);
             $pengajuanId = (int)$pdo->lastInsertId();
@@ -140,36 +156,19 @@ try {
             $stmtLog = $pdo->prepare("INSERT INTO audit_log (pengajuan_id, action, actor_name, actor_role, notes, created_at) VALUES (?, 'SUBMITTED', ?, 'warga', ?, NOW())");
             $stmtLog->execute([$pengajuanId, $user['nama_lengkap'], "Permohonan pindah domisili diajukan ke tujuan: {$alamatTujuan}"]);
 
-            // Notifikasi ke semua Ketua RT wilayah asal warga (atau fallback kelurahan)
-            $rtNotified = false;
-            if (!empty($user['rt_id'])) {
-                $rtStmt = $pdo->prepare("SELECT id FROM users WHERE LOWER(role) IN ('rt', 'rtrw') AND rt_id = ?");
-                $rtStmt->execute([$user['rt_id']]);
-                foreach ($rtStmt->fetchAll() as $rtUser) {
-                    $rtNotified = true;
-                    createInAppNotification(
-                        $pdo,
-                        $rtUser['id'],
-                        "🚚 Permohonan Pindah Domisili Baru",
-                        "Warga {$user['nama_lengkap']} mengajukan pindah domisili ke {$alamatTujuan} ({$nomorSurat}). Menunggu verifikasi Ketua RT.",
-                        'surat',
-                        $pengajuanId
-                    );
-                }
-            }
-            if (!$rtNotified) {
-                $rtAll = $pdo->query("SELECT id FROM users WHERE LOWER(role) IN ('rt', 'rtrw')")->fetchAll();
-                foreach ($rtAll as $rtUser) {
-                    createInAppNotification(
-                        $pdo,
-                        $rtUser['id'],
-                        "🚚 Permohonan Pindah Domisili Baru",
-                        "Warga {$user['nama_lengkap']} mengajukan pindah domisili ke {$alamatTujuan} ({$nomorSurat}). Menunggu verifikasi Ketua RT.",
-                        'surat',
-                        $pengajuanId
-                    );
-                }
-            }
+            // Notifikasi hanya ke Ketua RT wilayah asal warga (jangan ke RT tujuan / RT lain)
+            notifyOfficerByWilayah(
+                $pdo,
+                'rt',
+                $user['rt_id'] ?? 0,
+                $user['rw_id'] ?? 0,
+                $origin['asal_rt'] ?? '',
+                $origin['asal_rw'] ?? '',
+                "🚚 Permohonan Pindah Domisili Baru",
+                "Warga {$user['nama_lengkap']} mengajukan pindah domisili ke {$alamatTujuan} ({$nomorSurat}). Menunggu verifikasi Ketua RT asal.",
+                'surat',
+                $pengajuanId
+            );
 
             // Notifikasi ke warga pemohon
             createInAppNotification(

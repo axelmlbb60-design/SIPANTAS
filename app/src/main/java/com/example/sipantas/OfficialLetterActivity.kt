@@ -125,13 +125,16 @@ class OfficialLetterActivity : AppCompatActivity() {
     }
 
     private fun populateDocumentView(p: PengajuanItem) {
-        val rt = p.nomorRt ?: "01"
-        val rw = p.nomorRw ?: "03"
-        val rawKel = if (!p.namaKelurahan.isNullOrBlank() && !p.namaKelurahan.equals("tamalanrea", ignoreCase = true)) p.namaKelurahan else "Laikang"
-        val rawKec = if (!p.namaKecamatan.isNullOrBlank() && !p.namaKecamatan.equals("tamalanrea", ignoreCase = true)) p.namaKecamatan else "Biringkanaya"
+        val rt = p.asalRt?.takeIf { it.isNotBlank() } ?: p.nomorRt ?: "01"
+        val rw = p.asalRw?.takeIf { it.isNotBlank() } ?: p.nomorRw ?: "03"
+        val kelCandidate = p.asalKelurahan?.takeIf { it.isNotBlank() } ?: p.namaKelurahan
+        val kecCandidate = p.asalKecamatan?.takeIf { it.isNotBlank() } ?: p.namaKecamatan
+        val rawKel = if (!kelCandidate.isNullOrBlank() && !kelCandidate.equals("tamalanrea", ignoreCase = true)) kelCandidate else "Laikang"
+        val rawKec = if (!kecCandidate.isNullOrBlank() && !kecCandidate.equals("tamalanrea", ignoreCase = true)) kecCandidate else "Biringkanaya"
         val kelFull = normalizeWilayahDisplay(rawKel, "Kelurahan", "Laikang")
         val kecFull = normalizeWilayahDisplay(rawKec, "Kecamatan", "Biringkanaya")
-        val kotaDisplay = p.kota?.takeIf { it.isNotBlank() } ?: "Kota Makassar"
+        val kotaDisplay = p.asalKota?.takeIf { it.isNotBlank() } ?: p.kota?.takeIf { it.isNotBlank() } ?: "Kota Makassar"
+        val kotaSingkat = kotaDisplay.replace(Regex("^(kota|kabupaten|kab\\.?)\\s+", RegexOption.IGNORE_CASE), "").trim().ifBlank { "Makassar" }
 
         val cal = Calendar.getInstance()
         val year = cal.get(Calendar.YEAR)
@@ -159,11 +162,11 @@ class OfficialLetterActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.tv_bio_agama).text = ": ${p.agama ?: "Islam"}"
         findViewById<TextView>(R.id.tv_bio_kawin).text = ": ${p.statusKawin ?: "Belum Kawin"}"
         findViewById<TextView>(R.id.tv_bio_pekerjaan).text = ": ${p.pekerjaan ?: "Karyawan Swasta"}"
-        val alamat = p.alamatDomisili ?: p.alamatKtp ?: "Jl. Paccerakkang No. 12"
+        val alamat = p.asalAlamat?.takeIf { it.isNotBlank() } ?: p.alamatDomisili ?: p.alamatKtp ?: "Jl. Paccerakkang No. 12"
         findViewById<TextView>(R.id.tv_bio_alamat).text = ": $alamat"
 
         val rowPindah = findViewById<TableRow>(R.id.row_bio_tujuan_pindah)
-        if (!p.pindahKelurahan.isNullOrBlank()) {
+        if (!p.pindahKelurahan.isNullOrBlank() || !p.pindahAlamatJalan.isNullOrBlank()) {
             rowPindah.visibility = View.VISIBLE
             findViewById<TextView>(R.id.tv_bio_tujuan_pindah).text = ": ${formatPindahDestination(p)}"
         } else {
@@ -188,7 +191,7 @@ class OfficialLetterActivity : AppCompatActivity() {
 
         val dateFormatter = SimpleDateFormat("dd MMMM yyyy", Locale("id", "ID"))
         val tglFormatted = p.tanggalSelesai?.substringBefore(" ") ?: dateFormatter.format(Date())
-        findViewById<TextView>(R.id.tv_ttd_tanggal_rt).text = "Makassar, $tglFormatted"
+        findViewById<TextView>(R.id.tv_ttd_tanggal_rt).text = "$kotaSingkat, $tglFormatted"
         findViewById<TextView>(R.id.tv_ttd_title_rt).text = "KETUA RT $rt"
         findViewById<TextView>(R.id.tv_ttd_nama_rt).text = cleanRtName
 
@@ -365,13 +368,17 @@ class OfficialLetterActivity : AppCompatActivity() {
     private fun esc(value: String?): String = TextUtils.htmlEncode(value ?: "")
 
     private fun buildOfficialF4Html(p: PengajuanItem): String {
-        val rt = p.nomorRt ?: "01"
-        val rw = p.nomorRw ?: "03"
-        val rawKel = if (!p.namaKelurahan.isNullOrBlank() && !p.namaKelurahan.equals("tamalanrea", ignoreCase = true)) p.namaKelurahan else "Laikang"
-        val rawKec = if (!p.namaKecamatan.isNullOrBlank() && !p.namaKecamatan.equals("tamalanrea", ignoreCase = true)) p.namaKecamatan else "Biringkanaya"
+        val rt = p.asalRt?.takeIf { it.isNotBlank() } ?: p.nomorRt ?: "01"
+        val rw = p.asalRw?.takeIf { it.isNotBlank() } ?: p.nomorRw ?: "03"
+        val kelCandidate = p.asalKelurahan?.takeIf { it.isNotBlank() } ?: p.namaKelurahan
+        val kecCandidate = p.asalKecamatan?.takeIf { it.isNotBlank() } ?: p.namaKecamatan
+        val rawKel = if (!kelCandidate.isNullOrBlank() && !kelCandidate.equals("tamalanrea", ignoreCase = true)) kelCandidate else "Laikang"
+        val rawKec = if (!kecCandidate.isNullOrBlank() && !kecCandidate.equals("tamalanrea", ignoreCase = true)) kecCandidate else "Biringkanaya"
         val kelurahan = normalizeWilayahDisplay(rawKel, "Kelurahan", "Laikang")
         val kecamatan = normalizeWilayahDisplay(rawKec, "Kecamatan", "Biringkanaya")
-        val kota = p.kota?.takeIf { it.isNotBlank() } ?: "Kota Makassar"
+        val kota = p.asalKota?.takeIf { it.isNotBlank() } ?: p.kota?.takeIf { it.isNotBlank() } ?: "Kota Makassar"
+        val kotaSingkat = kota.replace(Regex("^(kota|kabupaten|kab\\.?)\\s+", RegexOption.IGNORE_CASE), "").trim().ifBlank { "Makassar" }
+        val alamatAsal = p.asalAlamat?.takeIf { it.isNotBlank() } ?: p.alamatDomisili ?: p.alamatKtp ?: "Jl. Paccerakkang No. 12"
 
         val cal = Calendar.getInstance()
         val tahun = cal.get(Calendar.YEAR)
@@ -392,7 +399,7 @@ class OfficialLetterActivity : AppCompatActivity() {
 
         fun cb(idx: Int): String = if (sel == idx) "✓" else ""
 
-        val rowTujuanPindahHtml = if (!p.pindahKelurahan.isNullOrBlank()) {
+        val rowTujuanPindahHtml = if (!p.pindahKelurahan.isNullOrBlank() || !p.pindahAlamatJalan.isNullOrBlank()) {
             """
             <tr>
                 <td>Tujuan Pindah</td>
@@ -587,7 +594,7 @@ class OfficialLetterActivity : AppCompatActivity() {
                 <tr><td>Agama</td><td>:</td><td>${esc(p.agama ?: "Islam")}</td></tr>
                 <tr><td>Status Kawin</td><td>:</td><td>${esc(p.statusKawin ?: "Belum Kawin")}</td></tr>
                 <tr><td>Pekerjaan</td><td>:</td><td>${esc(p.pekerjaan ?: "Karyawan Swasta")}</td></tr>
-                <tr><td>Alamat</td><td>:</td><td style="text-align: justify;">${esc(p.alamatDomisili ?: p.alamatKtp ?: "Jl. Paccerakkang No. 12")}</td></tr>
+                <tr><td>Alamat</td><td>:</td><td style="text-align: justify;">${esc(alamatAsal)}</td></tr>
                 $rowTujuanPindahHtml
             </table>
 
@@ -628,7 +635,7 @@ class OfficialLetterActivity : AppCompatActivity() {
                         <strong>${esc(namaRw)}</strong>
                     </td>
                     <td>
-                        Makassar, ${esc(tglFormatted)}<br>
+                        ${esc(kotaSingkat)}, ${esc(tglFormatted)}<br>
                         <strong>KETUA RT ${esc(rt)}</strong>
                         <div class="sig-box">$rtTtdImgHtml</div>
                         <strong>${esc(namaRt)}</strong>

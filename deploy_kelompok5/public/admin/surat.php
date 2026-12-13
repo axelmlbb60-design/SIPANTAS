@@ -247,16 +247,20 @@ $search = trim($_GET['search'] ?? '');
 
 $sql = "
     SELECT p.*, u.nama_lengkap, u.nik, u.no_kk, u.tempat_lahir, u.tanggal_lahir, 
-           u.agama, u.status_kawin, u.pekerjaan, u.alamat_ktp, u.alamat_domisili, u.foto_ktp,
-           u.kota, u.provinsi,
-           rt.nomor_rt, rw.nomor_rw,
-           k.nama as nama_kecamatan, l.nama as nama_kelurahan
+           u.agama, u.status_kawin, u.pekerjaan, u.alamat_ktp, u.foto_ktp,
+           COALESCE(NULLIF(p.asal_alamat, ''), NULLIF(u.alamat_domisili, ''), u.alamat_ktp) as alamat_domisili,
+           COALESCE(NULLIF(p.asal_kota, ''), u.kota) as kota,
+           COALESCE(NULLIF(p.asal_provinsi, ''), u.provinsi) as provinsi,
+           COALESCE(NULLIF(p.asal_rt, ''), rt.nomor_rt) as nomor_rt,
+           COALESCE(NULLIF(p.asal_rw, ''), rw.nomor_rw) as nomor_rw,
+           COALESCE(NULLIF(p.asal_kecamatan, ''), k.nama) as nama_kecamatan,
+           COALESCE(NULLIF(p.asal_kelurahan, ''), l.nama) as nama_kelurahan
     FROM pengajuan_surat p
     LEFT JOIN users u ON p.user_id = u.id
-    LEFT JOIN wilayah_rt rt ON u.rt_id = rt.id
-    LEFT JOIN wilayah_rw rw ON u.rw_id = rw.id
-    LEFT JOIN wilayah_kecamatan k ON u.kecamatan_id = k.id
-    LEFT JOIN wilayah_kelurahan l ON u.kelurahan_id = l.id
+    LEFT JOIN wilayah_rt rt ON COALESCE(p.asal_rt_id, u.rt_id) = rt.id
+    LEFT JOIN wilayah_rw rw ON COALESCE(p.asal_rw_id, u.rw_id) = rw.id
+    LEFT JOIN wilayah_kecamatan k ON COALESCE(p.asal_kecamatan_id, u.kecamatan_id) = k.id
+    LEFT JOIN wilayah_kelurahan l ON COALESCE(p.asal_kelurahan_id, u.kelurahan_id) = l.id
     WHERE 1=1
 ";
 $params = [];
