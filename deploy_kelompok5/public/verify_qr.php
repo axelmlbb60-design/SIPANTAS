@@ -1,5 +1,8 @@
 <?php
 require_once 'config.php';
+require_once 'relocation_helper.php';
+
+ensurePindahColumns($pdo);
 
 $token = isset($_GET['token']) ? trim($_GET['token']) : (isset($_POST['token']) ? trim($_POST['token']) : '');
 
@@ -19,16 +22,16 @@ try {
                 p.created_at,
                 u.nama_lengkap,
                 u.nik,
-                k.nama as nama_kecamatan,
-                l.nama as nama_kelurahan,
-                rw.nomor_rw,
-                rt.nomor_rt
+                COALESCE(NULLIF(p.asal_kecamatan, ''), k.nama) as nama_kecamatan,
+                COALESCE(NULLIF(p.asal_kelurahan, ''), l.nama) as nama_kelurahan,
+                COALESCE(NULLIF(p.asal_rw, ''), rw.nomor_rw) as nomor_rw,
+                COALESCE(NULLIF(p.asal_rt, ''), rt.nomor_rt) as nomor_rt
             FROM pengajuan_surat p
             LEFT JOIN users u ON p.user_id = u.id
-            LEFT JOIN wilayah_kecamatan k ON u.kecamatan_id = k.id
-            LEFT JOIN wilayah_kelurahan l ON u.kelurahan_id = l.id
-            LEFT JOIN wilayah_rw rw ON u.rw_id = rw.id
-            LEFT JOIN wilayah_rt rt ON u.rt_id = rt.id
+            LEFT JOIN wilayah_kecamatan k ON COALESCE(p.asal_kecamatan_id, u.kecamatan_id) = k.id
+            LEFT JOIN wilayah_kelurahan l ON COALESCE(p.asal_kelurahan_id, u.kelurahan_id) = l.id
+            LEFT JOIN wilayah_rw rw ON COALESCE(p.asal_rw_id, u.rw_id) = rw.id
+            LEFT JOIN wilayah_rt rt ON COALESCE(p.asal_rt_id, u.rt_id) = rt.id
             WHERE p.qr_code_token = ?";
 
     $stmt = $pdo->prepare($sql);

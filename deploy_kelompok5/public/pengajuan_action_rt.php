@@ -23,9 +23,13 @@ if ($action !== 'setujui' && $action !== 'tolak') {
 }
 
 try {
-    // Check current state of submission along with citizen's territorial data
+    ensurePindahColumns($pdo);
+
+    // Check current state of submission along with citizen's origin territorial data
     $stmtCheck = $pdo->prepare("
-        SELECT p.id, p.status, p.nomor_surat, p.jenis_surat, p.user_id, u.rw_id, u.rt_id, u.nama_lengkap as nama_warga 
+        SELECT p.id, p.status, p.nomor_surat, p.jenis_surat, p.user_id,
+               p.asal_rt_id, p.asal_rw_id,
+               u.rw_id, u.rt_id, u.nama_lengkap as nama_warga 
         FROM pengajuan_surat p 
         JOIN users u ON p.user_id = u.id 
         WHERE p.id = ?
@@ -35,6 +39,18 @@ try {
 
     if (!$current) {
         responseJson(false, "Data pengajuan tidak ditemukan", null, 404);
+    }
+
+    $originRtId = !empty($current['asal_rt_id']) ? (int)$current['asal_rt_id'] : (int)$current['rt_id'];
+    $originRwId = !empty($current['asal_rw_id']) ? (int)$current['asal_rw_id'] : (int)$current['rw_id'];
+
+    if ($petugasId > 0) {
+        $offStmt = $pdo->prepare("SELECT role, rt_id, rw_id FROM users WHERE id = ? LIMIT 1");
+        $offStmt->execute([$petugasId]);
+        $officer = $offStmt->fetch(PDO::FETCH_ASSOC);
+        if ($officer && in_array(strtolower($officer['role']), ['rt', 'rtrw'], true) && !empty($officer['rt_id']) && $originRtId > 0 && (int)$officer['rt_id'] !== $originRtId) {
+            responseJson(false, "Surat ini hanya dapat diproses oleh Ketua RT asal pemohon.", null, 403);
+        }
     }
 
     if ($action === 'setujui') {
@@ -55,7 +71,7 @@ try {
             }
         }
         if (empty($signaturePath)) {
-            $signaturePath = getOfficerSignatureTemplate($pdo, 'rt', $petugasId, $current['rt_id'], $current['rw_id']);
+            $signaturePath = getOfficerSignatureTemplate($pdo, 'rt', $petugasId, $originRtId, $originRwId);
         }
 
         // Update status to 'menunggu_rw' (approved by RT, forwarded to Ketua RW)
@@ -67,12 +83,12 @@ try {
         $stmtLog = $pdo->prepare("INSERT INTO audit_log (pengajuan_id, action, actor_name, actor_role, notes, created_at) VALUES (?, 'APPROVED_RT', ?, 'rt', 'Disetujui oleh Ketua RT dengan tanda tangan template resmi. Diteruskan ke Ketua RW.', NOW())");
         $stmtLog->execute([$pengajuanId, $petugasNama]);
 
-        // Kirim notifikasi ke Ketua RW wilayah terkait
+        // Kirim notifikasi ke Ketua RW wilayah asal terkait
         notifyOfficerByWilayah(
             $pdo,
             'rw',
-            $current['rt_id'],
-            $current['rw_id'],
+            $originRtId,
+            $originRwId,
             '',
             '',
             "✍️ Surat Menunggu Persetujuan Ketua RW",

@@ -38,10 +38,10 @@ try {
                 rt.nomor_rt
             FROM pengajuan_surat p
             LEFT JOIN users u ON p.user_id = u.id
-            LEFT JOIN wilayah_kecamatan k ON u.kecamatan_id = k.id
-            LEFT JOIN wilayah_kelurahan l ON u.kelurahan_id = l.id
-            LEFT JOIN wilayah_rw rw ON u.rw_id = rw.id
-            LEFT JOIN wilayah_rt rt ON u.rt_id = rt.id
+            LEFT JOIN wilayah_kecamatan k ON COALESCE(p.asal_kecamatan_id, u.kecamatan_id) = k.id
+            LEFT JOIN wilayah_kelurahan l ON COALESCE(p.asal_kelurahan_id, u.kelurahan_id) = l.id
+            LEFT JOIN wilayah_rw rw ON COALESCE(p.asal_rw_id, u.rw_id) = rw.id
+            LEFT JOIN wilayah_rt rt ON COALESCE(p.asal_rt_id, u.rt_id) = rt.id
             WHERE p.id = ?";
 
     $stmt = $pdo->prepare($sql);
@@ -59,6 +59,18 @@ try {
     if (empty($pengajuan['agama'])) $pengajuan['agama'] = 'Islam';
     if (empty($pengajuan['status_kawin'])) $pengajuan['status_kawin'] = 'Belum Kawin';
     if (empty($pengajuan['pekerjaan'])) $pengajuan['pekerjaan'] = 'Karyawan Swasta';
+    if (!empty($pengajuan['asal_kelurahan'])) {
+        $pengajuan['nama_kelurahan'] = $pengajuan['asal_kelurahan'];
+    }
+    if (!empty($pengajuan['asal_kecamatan'])) {
+        $pengajuan['nama_kecamatan'] = $pengajuan['asal_kecamatan'];
+    }
+    if (!empty($pengajuan['asal_kota'])) {
+        $pengajuan['kota'] = $pengajuan['asal_kota'];
+    }
+    if (!empty($pengajuan['asal_provinsi'])) {
+        $pengajuan['provinsi'] = $pengajuan['asal_provinsi'];
+    }
     if (empty($pengajuan['nama_kelurahan']) || strtolower($pengajuan['nama_kelurahan']) === 'tamalanrea') {
         $pengajuan['nama_kelurahan'] = 'Kelurahan Laikang';
     }
@@ -81,8 +93,9 @@ try {
 
     $signerRtId = !empty($pengajuan['asal_rt_id']) ? $pengajuan['asal_rt_id'] : $pengajuan['rt_id'];
     $signerRwId = !empty($pengajuan['asal_rw_id']) ? $pengajuan['asal_rw_id'] : $pengajuan['rw_id'];
+    $signerKelId = !empty($pengajuan['asal_kelurahan_id']) ? $pengajuan['asal_kelurahan_id'] : $pengajuan['kelurahan_id'];
 
-    // Retrieve officer names for RT and RW (tanpa label jabatan di belakang nama; untuk Pindah Domisili gunakan RT/RW asal)
+    // Retrieve officer names for RT, RW, and Lurah (untuk Pindah Domisili gunakan RT/RW/Kelurahan asal sebelum pindah)
     $rtStmt = $pdo->prepare("SELECT nama_lengkap FROM users WHERE (role = 'rt' OR role = 'rtrw') AND rt_id = ? LIMIT 1");
     $rtStmt->execute([$signerRtId]);
     $rtOfficer = $rtStmt->fetch();
@@ -93,10 +106,7 @@ try {
     $rwOfficer = $rwStmt->fetch();
     $pengajuan['nama_ketua_rw'] = $rwOfficer ? trim(preg_replace('/\s*\(.*?\)\s*/', '', $rwOfficer['nama_lengkap'])) : 'IR. MUH TAMRIN';
 
-    $lurahStmt = $pdo->prepare("SELECT nama_lengkap FROM users WHERE role IN ('kelurahan', 'kecamatan') LIMIT 1");
-    $lurahStmt->execute();
-    $lurahOfficer = $lurahStmt->fetch();
-    $pengajuan['nama_lurah'] = $lurahOfficer ? trim(preg_replace('/\s*\(.*?\)\s*/', '', $lurahOfficer['nama_lengkap'])) : 'Drs. H. Mulyadi';
+    $pengajuan['nama_lurah'] = getKelurahanOfficerName($pdo, $signerKelId, 'Drs. H. Mulyadi');
 
     // Attach full URLs with robust fallback
     if (!empty($pengajuan['dokumen_lampiran'])) {

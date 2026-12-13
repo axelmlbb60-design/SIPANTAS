@@ -20,6 +20,12 @@ function ensurePindahColumns($pdo) {
         'asal_rw'             => 'VARCHAR(10) DEFAULT NULL',
         'asal_rt_id'          => 'INT DEFAULT NULL',
         'asal_rw_id'          => 'INT DEFAULT NULL',
+        'asal_kelurahan'      => 'VARCHAR(100) DEFAULT NULL',
+        'asal_kecamatan'      => 'VARCHAR(100) DEFAULT NULL',
+        'asal_kota'           => 'VARCHAR(100) DEFAULT NULL',
+        'asal_provinsi'       => 'VARCHAR(100) DEFAULT NULL',
+        'asal_kelurahan_id'   => 'INT DEFAULT NULL',
+        'asal_kecamatan_id'   => 'INT DEFAULT NULL',
     ];
     foreach ($pengajuanCols as $col => $def) {
         try {
@@ -96,6 +102,65 @@ function normalizeWilayahNomor($val, $default = '01') {
     return $v;
 }
 
+function buildOriginSnapshotData($pdo, $user) {
+    $asalRtNomor = null;
+    $asalRwNomor = null;
+    $asalKelNama = null;
+    $asalKecNama = null;
+
+    if (!empty($user['rt_id'])) {
+        $qAsalRt = $pdo->prepare("SELECT nomor_rt FROM wilayah_rt WHERE id = ? LIMIT 1");
+        $qAsalRt->execute([$user['rt_id']]);
+        $asalRtNomor = $qAsalRt->fetchColumn() ?: null;
+    }
+    if (!empty($user['rw_id'])) {
+        $qAsalRw = $pdo->prepare("SELECT nomor_rw FROM wilayah_rw WHERE id = ? LIMIT 1");
+        $qAsalRw->execute([$user['rw_id']]);
+        $asalRwNomor = $qAsalRw->fetchColumn() ?: null;
+    }
+    if (!empty($user['kelurahan_id'])) {
+        $qAsalKel = $pdo->prepare("SELECT nama FROM wilayah_kelurahan WHERE id = ? LIMIT 1");
+        $qAsalKel->execute([$user['kelurahan_id']]);
+        $asalKelNama = $qAsalKel->fetchColumn() ?: null;
+    }
+    if (!empty($user['kecamatan_id'])) {
+        $qAsalKec = $pdo->prepare("SELECT nama FROM wilayah_kecamatan WHERE id = ? LIMIT 1");
+        $qAsalKec->execute([$user['kecamatan_id']]);
+        $asalKecNama = $qAsalKec->fetchColumn() ?: null;
+    }
+
+    $asalAlamat = !empty($user['alamat_domisili'])
+        ? trim($user['alamat_domisili'])
+        : (!empty($user['alamat_ktp']) ? trim($user['alamat_ktp']) : null);
+
+    return [
+        'asal_alamat'       => $asalAlamat,
+        'asal_rt'           => $asalRtNomor,
+        'asal_rw'           => $asalRwNomor,
+        'asal_rt_id'        => !empty($user['rt_id']) ? (int)$user['rt_id'] : null,
+        'asal_rw_id'        => !empty($user['rw_id']) ? (int)$user['rw_id'] : null,
+        'asal_kelurahan'    => $asalKelNama ?: 'Laikang',
+        'asal_kecamatan'    => $asalKecNama ?: 'Biringkanaya',
+        'asal_kota'         => !empty($user['kota']) ? trim($user['kota']) : 'Makassar',
+        'asal_provinsi'     => !empty($user['provinsi']) ? trim($user['provinsi']) : 'Sulawesi Selatan',
+        'asal_kelurahan_id' => !empty($user['kelurahan_id']) ? (int)$user['kelurahan_id'] : null,
+        'asal_kecamatan_id' => !empty($user['kecamatan_id']) ? (int)$user['kecamatan_id'] : null,
+    ];
+}
+
+function getKelurahanOfficerName($pdo, $kelurahanId = 0, $default = 'Drs. H. Mulyadi') {
+    if ((int)$kelurahanId > 0) {
+        $st = $pdo->prepare("SELECT nama_lengkap FROM users WHERE role IN ('kelurahan', 'kecamatan') AND kelurahan_id = ? ORDER BY id ASC LIMIT 1");
+        $st->execute([(int)$kelurahanId]);
+        $name = $st->fetchColumn();
+        if ($name) {
+            return trim(preg_replace('/\s*\(.*?\)\s*/', '', $name));
+        }
+    }
+    $name = $pdo->query("SELECT nama_lengkap FROM users WHERE role IN ('kelurahan', 'kecamatan') ORDER BY id ASC LIMIT 1")->fetchColumn();
+    return $name ? trim(preg_replace('/\s*\(.*?\)\s*/', '', $name)) : $default;
+}
+
 function processAutoRelocation($pdo, $pengajuanId, $actorName = 'Petugas Kelurahan') {
     ensurePindahColumns($pdo);
 
@@ -116,35 +181,39 @@ function processAutoRelocation($pdo, $pengajuanId, $actorName = 'Petugas Kelurah
     $user = $uStmt->fetch(PDO::FETCH_ASSOC);
     if (!$user) return null;
 
-    // Snapshot origin address & RT/RW BEFORE updating user's new address
-    if (empty($surat['asal_rt']) && empty($surat['asal_rw'])) {
-        $asalRtNomor = null;
-        $asalRwNomor = null;
-        if (!empty($user['rt_id'])) {
-            $qAsalRt = $pdo->prepare("SELECT nomor_rt FROM wilayah_rt WHERE id = ? LIMIT 1");
-            $qAsalRt->execute([$user['rt_id']]);
-            $asalRtNomor = $qAsalRt->fetchColumn() ?: null;
-        }
-        if (!empty($user['rw_id'])) {
-            $qAsalRw = $pdo->prepare("SELECT nomor_rw FROM wilayah_rw WHERE id = ? LIMIT 1");
-            $qAsalRw->execute([$user['rw_id']]);
-            $asalRwNomor = $qAsalRw->fetchColumn() ?: null;
-        }
-        $asalAlamat = $user['alamat_domisili'] ?: ($user['alamat_ktp'] ?: null);
+    // Snapshot origin address, RT/RW, and Kelurahan/Kecamatan/Kota BEFORE updating user's new address
+    if (
+        empty($surat['asal_alamat']) || empty($surat['asal_rt']) || empty($surat['asal_rw'])
+        || empty($surat['asal_kelurahan']) || empty($surat['asal_kecamatan'])
+        || empty($surat['asal_kelurahan_id']) || empty($surat['asal_kecamatan_id'])
+    ) {
+        $snap = buildOriginSnapshotData($pdo, $user);
         $pdo->prepare("
             UPDATE pengajuan_surat
-            SET asal_alamat = COALESCE(asal_alamat, ?),
-                asal_rt = COALESCE(asal_rt, ?),
-                asal_rw = COALESCE(asal_rw, ?),
+            SET asal_alamat = COALESCE(NULLIF(asal_alamat, ''), ?),
+                asal_rt = COALESCE(NULLIF(asal_rt, ''), ?),
+                asal_rw = COALESCE(NULLIF(asal_rw, ''), ?),
                 asal_rt_id = COALESCE(asal_rt_id, ?),
-                asal_rw_id = COALESCE(asal_rw_id, ?)
+                asal_rw_id = COALESCE(asal_rw_id, ?),
+                asal_kelurahan = COALESCE(NULLIF(asal_kelurahan, ''), ?),
+                asal_kecamatan = COALESCE(NULLIF(asal_kecamatan, ''), ?),
+                asal_kota = COALESCE(NULLIF(asal_kota, ''), ?),
+                asal_provinsi = COALESCE(NULLIF(asal_provinsi, ''), ?),
+                asal_kelurahan_id = COALESCE(asal_kelurahan_id, ?),
+                asal_kecamatan_id = COALESCE(asal_kecamatan_id, ?)
             WHERE id = ?
         ")->execute([
-            $asalAlamat,
-            $asalRtNomor,
-            $asalRwNomor,
-            $user['rt_id'] ?: null,
-            $user['rw_id'] ?: null,
+            $snap['asal_alamat'],
+            $snap['asal_rt'],
+            $snap['asal_rw'],
+            $snap['asal_rt_id'],
+            $snap['asal_rw_id'],
+            $snap['asal_kelurahan'],
+            $snap['asal_kecamatan'],
+            $snap['asal_kota'],
+            $snap['asal_provinsi'],
+            $snap['asal_kelurahan_id'],
+            $snap['asal_kecamatan_id'],
             $pengajuanId
         ]);
     }
@@ -488,6 +557,9 @@ function notifyOfficerByWilayah($pdo, $targetRole, $rtId, $rwId, $rtNomor, $rwNo
         return 0;
     }
 
+    $rawRtNomor = trim((string)$rtNomor);
+    $rawRwNomor = trim((string)$rwNomor);
+
     if ($rtNomor === '' || $rwNomor === '') {
         list($resolvedRt, $resolvedRw) = resolveWilayahNomorByIds($pdo, $rtId, $rwId);
         if ($rtNomor === '') $rtNomor = $resolvedRt;
@@ -498,12 +570,20 @@ function notifyOfficerByWilayah($pdo, $targetRole, $rtId, $rwId, $rtNomor, $rwNo
     $notifiedIds = [];
 
     if ($targetRole === 'rt') {
+        if ((int)$rtId <= 0 && $rawRtNomor === '') {
+            return 0;
+        }
         if ((int)$rtId > 0) {
-            $stmt = $pdo->prepare("SELECT id FROM users WHERE role IN ('rt', 'rtrw') AND status_akun = 'aktif' AND rt_id = ? AND (rw_id = ? OR rw_id IS NULL)");
-            $stmt->execute([(int)$rtId, (int)$rwId]);
+            if ((int)$rwId > 0) {
+                $stmt = $pdo->prepare("SELECT id FROM users WHERE role IN ('rt', 'rtrw') AND status_akun = 'aktif' AND rt_id = ? AND (rw_id = ? OR rw_id IS NULL)");
+                $stmt->execute([(int)$rtId, (int)$rwId]);
+            } else {
+                $stmt = $pdo->prepare("SELECT id FROM users WHERE role IN ('rt', 'rtrw') AND status_akun = 'aktif' AND rt_id = ?");
+                $stmt->execute([(int)$rtId]);
+            }
             foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $uid) $notifiedIds[(int)$uid] = true;
         }
-        if (empty($notifiedIds)) {
+        if (empty($notifiedIds) && ($rawRtNomor !== '' || (int)$rtId > 0)) {
             $stmt = $pdo->prepare("
                 SELECT u.id FROM users u
                 LEFT JOIN wilayah_rt rt ON u.rt_id = rt.id
@@ -515,22 +595,16 @@ function notifyOfficerByWilayah($pdo, $targetRole, $rtId, $rwId, $rtNomor, $rwNo
             $stmt->execute([$rtNorm, $rtNorm, $rwNorm, $rwNorm, (int)$rwId]);
             foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $uid) $notifiedIds[(int)$uid] = true;
         }
-        if (empty($notifiedIds) && (int)$rwId > 0) {
-            $stmt = $pdo->prepare("SELECT id FROM users WHERE role IN ('rt', 'rtrw') AND status_akun = 'aktif' AND rw_id = ?");
-            $stmt->execute([(int)$rwId]);
-            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $uid) $notifiedIds[(int)$uid] = true;
-        }
-        if (empty($notifiedIds)) {
-            $stmt = $pdo->query("SELECT id FROM users WHERE role IN ('rt', 'rtrw') AND status_akun = 'aktif'");
-            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $uid) $notifiedIds[(int)$uid] = true;
-        }
     } elseif ($targetRole === 'rw') {
+        if ((int)$rwId <= 0 && $rawRwNomor === '') {
+            return 0;
+        }
         if ((int)$rwId > 0) {
             $stmt = $pdo->prepare("SELECT id FROM users WHERE role IN ('rw', 'rtrw') AND status_akun = 'aktif' AND rw_id = ?");
             $stmt->execute([(int)$rwId]);
             foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $uid) $notifiedIds[(int)$uid] = true;
         }
-        if (empty($notifiedIds)) {
+        if (empty($notifiedIds) && ($rawRwNomor !== '' || (int)$rwId > 0)) {
             $stmt = $pdo->prepare("
                 SELECT u.id FROM users u
                 LEFT JOIN wilayah_rw rw ON u.rw_id = rw.id
@@ -538,10 +612,6 @@ function notifyOfficerByWilayah($pdo, $targetRole, $rtId, $rwId, $rtNomor, $rwNo
                   AND (rw.nomor_rw = ? OR CAST(rw.nomor_rw AS UNSIGNED) = CAST(? AS UNSIGNED))
             ");
             $stmt->execute([$rwNorm, $rwNorm]);
-            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $uid) $notifiedIds[(int)$uid] = true;
-        }
-        if (empty($notifiedIds)) {
-            $stmt = $pdo->query("SELECT id FROM users WHERE role IN ('rw', 'rtrw') AND status_akun = 'aktif'");
             foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $uid) $notifiedIds[(int)$uid] = true;
         }
     } else {

@@ -401,8 +401,16 @@ class MainActivity : AppCompatActivity() {
             bannerRtrw.visibility = View.GONE
         }
 
-        val userFilter = if (role == "warga") userId else null
-        apiService.getPengajuanList(userId = userFilter).enqueue(object : Callback<ApiResponse<List<PengajuanItem>>> {
+        val rtIdFilter = if (sessionManager.getRtId() > 0) sessionManager.getRtId() else null
+        val rwIdFilter = if (sessionManager.getRwId() > 0) sessionManager.getRwId() else null
+        val listCall = when (role) {
+            "rt" -> apiService.getPengajuanList(userId = userId, role = "rt", rtId = rtIdFilter)
+            "rw" -> apiService.getPengajuanList(userId = userId, role = "rw", rwId = rwIdFilter)
+            "rtrw" -> apiService.getPengajuanList(userId = userId, role = "rtrw", rtId = rtIdFilter, rwId = rwIdFilter)
+            "kelurahan", "kecamatan" -> apiService.getPengajuanList(role = "kelurahan")
+            else -> apiService.getPengajuanList(userId = userId)
+        }
+        listCall.enqueue(object : Callback<ApiResponse<List<PengajuanItem>>> {
             override fun onResponse(call: Call<ApiResponse<List<PengajuanItem>>>, response: Response<ApiResponse<List<PengajuanItem>>>) {
                 val list = response.body()?.data
                 val cardActive = findViewById<View>(R.id.card_active_letter)

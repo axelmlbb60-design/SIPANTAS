@@ -51,8 +51,11 @@ try {
         if (empty($jadwalWaktu)) {
             $jadwalWaktu = '09.00 – 11.00 WITA';
         }
+        $kelLabel = !empty($current['asal_kelurahan'])
+            ? (stripos($current['asal_kelurahan'], 'kelurahan') === false ? 'Kelurahan ' . $current['asal_kelurahan'] : $current['asal_kelurahan'])
+            : 'Kelurahan Laikang';
         if (empty($catatanKelurahan)) {
-            $catatanKelurahan = 'Silakan datang ke Kantor Kelurahan Laikang dengan membawa dokumen asli KTP & KK untuk pengambilan berkas.';
+            $catatanKelurahan = "Silakan datang ke Kantor {$kelLabel} dengan membawa dokumen asli KTP & KK untuk pengambilan berkas.";
         }
 
         $stmtUpdate = $pdo->prepare("
@@ -80,7 +83,7 @@ try {
         $stmtLog->execute([$pengajuanId, $petugasNama, $notes]);
 
         // Notifikasi ke warga
-        $notifBody = "Surat {$current['nomor_surat']} ({$current['jenis_surat']}) telah disahkan Kelurahan! Jadwal kedatangan Anda: Hari $jadwalHari, tanggal $jadwalTanggal pukul $jadwalWaktu di Kantor Kelurahan Laikang.{$queueInfo}";
+        $notifBody = "Surat {$current['nomor_surat']} ({$current['jenis_surat']}) telah disahkan Kelurahan! Jadwal kedatangan Anda: Hari $jadwalHari, tanggal $jadwalTanggal pukul $jadwalWaktu di Kantor {$kelLabel}.{$queueInfo}";
         createInAppNotification($pdo, $current['user_id'], "🎉 Surat Selesai & Nomor Antrean Terbit", $notifBody, 'surat', $pengajuanId);
 
         // Otomatis pindahkan alamat & wilayah warga jika ini permohonan Pindah Domisili

@@ -23,8 +23,12 @@ if ($action !== 'setujui' && $action !== 'tolak') {
 }
 
 try {
+    ensurePindahColumns($pdo);
+
     $stmtCheck = $pdo->prepare("
-        SELECT p.id, p.status, p.nomor_surat, p.jenis_surat, p.user_id, u.rw_id, u.rt_id, u.nama_lengkap as nama_warga
+        SELECT p.id, p.status, p.nomor_surat, p.jenis_surat, p.user_id,
+               p.asal_rt_id, p.asal_rw_id,
+               u.rw_id, u.rt_id, u.nama_lengkap as nama_warga
         FROM pengajuan_surat p
         JOIN users u ON p.user_id = u.id
         WHERE p.id = ?
@@ -34,6 +38,18 @@ try {
 
     if (!$current) {
         responseJson(false, "Data pengajuan tidak ditemukan", null, 404);
+    }
+
+    $originRtId = !empty($current['asal_rt_id']) ? (int)$current['asal_rt_id'] : (int)$current['rt_id'];
+    $originRwId = !empty($current['asal_rw_id']) ? (int)$current['asal_rw_id'] : (int)$current['rw_id'];
+
+    if ($petugasId > 0) {
+        $offStmt = $pdo->prepare("SELECT role, rt_id, rw_id FROM users WHERE id = ? LIMIT 1");
+        $offStmt->execute([$petugasId]);
+        $officer = $offStmt->fetch(PDO::FETCH_ASSOC);
+        if ($officer && in_array(strtolower($officer['role']), ['rw', 'rtrw'], true) && !empty($officer['rw_id']) && $originRwId > 0 && (int)$officer['rw_id'] !== $originRwId) {
+            responseJson(false, "Surat ini hanya dapat diproses oleh Ketua RW asal pemohon.", null, 403);
+        }
     }
 
     if ($action === 'setujui') {
@@ -54,7 +70,7 @@ try {
             }
         }
         if (empty($signaturePath)) {
-            $signaturePath = getOfficerSignatureTemplate($pdo, 'rw', $petugasId, $current['rt_id'], $current['rw_id']);
+            $signaturePath = getOfficerSignatureTemplate($pdo, 'rw', $petugasId, $originRtId, $originRwId);
         }
 
         // Update status to 'menunggu_kelurahan'
@@ -70,8 +86,8 @@ try {
         notifyOfficerByWilayah(
             $pdo,
             'kelurahan',
-            $current['rt_id'],
-            $current['rw_id'],
+            $originRtId,
+            $originRwId,
             '',
             '',
             "🏛️ Surat Siap Disahkan Kelurahan",

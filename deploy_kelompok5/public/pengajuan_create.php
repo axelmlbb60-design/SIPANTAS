@@ -13,8 +13,10 @@ if ($user_id <= 0 || empty($jenis_surat) || empty($keperluan)) {
 }
 
 try {
+    ensurePindahColumns($pdo);
+
     // Cek data user
-    $uStmt = $pdo->prepare("SELECT nama_lengkap, status_akun, rt_id, rw_id FROM users WHERE id = ?");
+    $uStmt = $pdo->prepare("SELECT * FROM users WHERE id = ?");
     $uStmt->execute([$user_id]);
     $user = $uStmt->fetch();
 
@@ -65,10 +67,21 @@ try {
 
     $nomor_surat = $prefix . "-" . date("ymd") . "-" . rand(100, 999);
 
-    $insert = "INSERT INTO pengajuan_surat (nomor_surat, user_id, jenis_surat, keperluan, tujuan_wilayah, dokumen_lampiran, status, created_at, updated_at) 
-               VALUES (?, ?, ?, ?, ?, ?, 'menunggu_rt', NOW(), NOW())";
+    $origin = buildOriginSnapshotData($pdo, $user);
+
+    $insert = "INSERT INTO pengajuan_surat (
+                   nomor_surat, user_id, jenis_surat, keperluan, tujuan_wilayah,
+                   asal_alamat, asal_rt, asal_rw, asal_rt_id, asal_rw_id,
+                   asal_kelurahan, asal_kecamatan, asal_kota, asal_provinsi, asal_kelurahan_id, asal_kecamatan_id,
+                   dokumen_lampiran, status, created_at, updated_at
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'menunggu_rt', NOW(), NOW())";
     $stmt = $pdo->prepare($insert);
-    $stmt->execute([$nomor_surat, $user_id, $jenis_surat, $keperluan, $tujuan_wilayah, $dokumenPath]);
+    $stmt->execute([
+        $nomor_surat, $user_id, $jenis_surat, $keperluan, $tujuan_wilayah,
+        $origin['asal_alamat'], $origin['asal_rt'], $origin['asal_rw'], $origin['asal_rt_id'], $origin['asal_rw_id'],
+        $origin['asal_kelurahan'], $origin['asal_kecamatan'], $origin['asal_kota'], $origin['asal_provinsi'], $origin['asal_kelurahan_id'], $origin['asal_kecamatan_id'],
+        $dokumenPath
+    ]);
     $pengajuan_id = $pdo->lastInsertId();
 
     // Catat Jejak Audit (Audit Trail)
